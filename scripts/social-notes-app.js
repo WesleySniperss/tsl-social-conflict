@@ -461,22 +461,26 @@ class SocialFencingApp extends _SocialAppBase {
       return { t, skill, support, backed, lean, total: TSLTalk.skillMod(this._actor, skill) + (backed ? TSLTalk.profBonus(this._actor) : 0) + lean };
     }).sort((x, y) => y.total - x.total);
     const top = mine[0]?.total ?? 0;
-    const rows = mine.map(m => {
+    // Compact (the user, 2026-11-29: «який сенс показувати в профілі великий список твоїх плюсів до усього?
+    // хоча б прикрити… або зробити меншим»): folded by default — the best three in its heading; open, a grid
+    // of maneuver and bonus, with the skills behind each one's tooltip.
+    const chip = (m) => {
       const ap = APPROACHES[m.t.approach];
-      return `<div class="tsl-mine-row ${m.total >= top - 1 ? "tsl-mine-row--best" : ""}" style="--c:${ap?.color ?? m.t.color ?? READ_COLOR}"
-        data-tooltip="${esc(`<b>${m.t.label}</b> — ${m.t.line}.<br>${[m.t.anyWay ? _t("Any way") : m.t.job === "gambit" ? TECH_JOBS.gambit.label : "", ap?.label ?? ""].filter(Boolean).join(" · ")}`)}">
+      const skills = `${SKILL_LABELS[m.skill] ?? m.skill}${m.support ? ` + ${SKILL_LABELS[m.support] ?? m.support}${m.backed ? ` (${_t("Trained — it backs the roll: +{n}", { n: TSLTalk.profBonus(this._actor) })})` : ""}` : ""}`;
+      const lean = m.lean ? `<br>${m.lean > 0 ? _t("{approach} leaning", { approach: ap.label }) : _t("no {approach} leaning — foreign ground", { approach: ap.label })} ${m.lean > 0 ? "+" : "−"}${Math.abs(m.lean)}` : "";
+      return `<span class="tsl-mine-row ${m.total >= top - 1 ? "tsl-mine-row--best" : ""}" style="--c:${ap?.color ?? m.t.color ?? READ_COLOR}"
+        data-tooltip="${esc(`<b>${m.t.label}</b> — ${m.t.line}.<br>${skills}${lean}`)}">
         <span class="tsl-mine-name"><i class="fas ${ap?.icon ?? m.t.icon ?? "fa-eye"}"></i> ${esc(m.t.label)}</span>
-        <span class="tsl-mine-skills">${esc(SKILL_LABELS[m.skill] ?? m.skill)}${m.support ? ` + ${esc(SKILL_LABELS[m.support] ?? m.support)}${m.backed ? ` <i class="fas fa-check" data-tooltip="${esc(_t("Trained — it backs the roll: +{n}", { n: TSLTalk.profBonus(this._actor) }))}"></i>` : ""}` : ""}${m.lean ? ` · <span class="tsl-mine-lean ${m.lean < 0 ? "neg" : ""}">${esc(m.lean > 0 ? _t("{approach} leaning", { approach: ap.label }) : _t("no {approach} leaning — foreign ground", { approach: ap.label }))} ${m.lean > 0 ? "+" : "−"}${Math.abs(m.lean)}</span>` : ""}</span>
-        <span class="tsl-mine-bonus">${sign(m.total)}</span>
-      </div>`;
-    }).join("");
+        <span class="tsl-mine-bonus">${sign(m.total)}</span></span>`;
+    };
+    const best = mine.slice(0, 3).map(m => `<span class="tsl-mine-top-item">${esc(m.t.label)} <b>${sign(m.total)}</b></span>`).join("");
     return `
       ${this._leaningsSection(ctx)}
-      <section class="tsl-sec">
-        <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Your maneuvers")}</span></div>
+      <details class="tsl-sec tsl-mine-sec" data-mine-details ${this._mineOpen ? "open" : ""}>
+        <summary class="tsl-sec-head"><span class="tsl-sec-title">${_t("Your maneuvers")}</span><span class="tsl-mine-top">${best}</span></summary>
         <p class="tsl-note tsl-help">${_t("From {name}'s sheet and Leanings: each maneuver rolls the better of its two skills, the other backs it (+{n}, your proficiency) if {name} is trained in it, and the Leaning of its way adds its dots. Best first — play to your strengths, and let the party do the rest.", { name, n: TSLTalk.profBonus(this._actor) })}</p>
-        <div class="tsl-mine">${rows}</div>
-      </section>
+        <div class="tsl-mine">${mine.map(chip).join("")}</div>
+      </details>
       <section class="tsl-sec">
         <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Notes")}</span></div>
         <textarea name="notes" rows="4" placeholder="${esc(_t("Who they are with people — history, wants, what they hide…"))}" ${dis}>${esc(notes.notes)}</textarea>
@@ -1687,6 +1691,8 @@ class SocialFencingApp extends _SocialAppBase {
     const canEdit = game.user.isGM || this._actor.isOwner;
 
     on("[data-tab]", "click", (_e, n) => { this._tab = n.dataset.tab; this.render(false); });
+    // The folded list of maneuvers keeps its state while the window lives (no re-render for it).
+    on("[data-mine-details]", "toggle", (_e, n) => { this._mineOpen = n.open; });
     on("[data-codex-cat]", "click", (_e, n) => { this._codexCat = n.dataset.codexCat; this.render(false); });
     on("[data-bond-toggle]", "click", (_e, n) => {
       const id = n.dataset.bondToggle;

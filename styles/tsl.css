@@ -905,12 +905,18 @@ span.tsl-viz-public { font-size: 11px; padding: 2px 8px; border-radius: 10px; bo
 .tsl-fencing .tsl-feel:hover { color: #fff; border-color: var(--c); }
 .tsl-fencing .tsl-feel.on { color: #fff; border-style: solid; border-color: var(--c); background: color-mix(in srgb, var(--c) 24%, rgba(0, 0, 0, 0.4)); }
 
-/* your maneuvers, best first (the PC profile) */
-.tsl-mine { display: flex; flex-direction: column; gap: 3px; }
+/* your maneuvers, best first (the PC profile): folded — the best three in the heading; open, a compact grid */
+.tsl-mine-sec > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tsl-mine-sec > summary::-webkit-details-marker { display: none; }
+.tsl-mine-sec > summary::before { content: "\25B8"; color: var(--tsl-dim); font-size: 11px; }
+.tsl-mine-sec[open] > summary::before { content: "\25BE"; }
+.tsl-mine-top { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--tsl-soft); }
+.tsl-mine-top-item b { color: var(--tsl-text); }
+.tsl-mine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; margin-top: 6px; }
 .tsl-mine-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px;
-  padding: 3px 8px; border-radius: 6px; border-left: 3px solid color-mix(in srgb, var(--c) 70%, transparent);
-  background: rgba(0, 0, 0, 0.18); font-size: 13px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px;
+  padding: 2px 7px; border-radius: 6px; border-left: 3px solid color-mix(in srgb, var(--c) 70%, transparent);
+  background: rgba(0, 0, 0, 0.18); font-size: 12.5px;
 }
 .tsl-mine-row--best { background: color-mix(in srgb, var(--c) 14%, rgba(0, 0, 0, 0.2)); }
 .tsl-mine-name { font-family: var(--tsl-title); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

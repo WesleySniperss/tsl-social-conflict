@@ -246,10 +246,38 @@ class TSLBondAuras {
     return data;
   }
 
-  /** Recompute every bond in reach on the current scene (the active GM writes them). */
+  /**
+   * Recompute every bond in reach on the current scene (the active GM writes them).
+   * One pass at a time: a call while one runs asks for one more pass after it — two
+   * passes at once both saw the same old status and the second deleted what the first
+   * already had ("ActiveEffect … does not exist", 2026-11-29). Our own deletes fire the
+   * deleteActiveEffect hook too; they just ask for that one more pass.
+   */
   static async refresh() {
-    try { await TSLBondAuras._refresh(); }
-    catch (err) { console.error("TSL | Bond statuses failed:", err); }
+    if (TSLBondAuras._busy) { TSLBondAuras._again = true; return; }
+    TSLBondAuras._busy = true;
+    try {
+      do {
+        TSLBondAuras._again = false;
+        try { await TSLBondAuras._refresh(); }
+        catch (err) { console.error("TSL | Bond statuses failed:", err); }
+      } while (TSLBondAuras._again);
+    } finally { TSLBondAuras._busy = false; }
+  }
+
+  /**
+   * Delete our effects from an actor — only those still on it (another client, the
+   * system's own panel or a token's removal may have taken one already). A delete that
+   * still finds one gone is no error worth a red line.
+   */
+  static async _drop(actor, ids) {
+    const live = [...new Set(ids)].filter(id => actor?.effects?.has ? actor.effects.has(id) : (actor?.effects ?? []).some(e => e.id === id));
+    if (!live.length) return;
+    try { await actor.deleteEmbeddedDocuments("ActiveEffect", live); }
+    catch (err) {
+      if (/does not exist/i.test(String(err?.message ?? err))) return;
+      throw err;
+    }
   }
 
   static async _refresh() {
@@ -263,7 +291,7 @@ class TSLBondAuras {
     for (const a of everyone) {
       if (here.has(a)) continue;
       const stale = TSLBondAuras.ours(a).map(e => e.id);
-      if (stale.length) { try { await a.deleteEmbeddedDocuments("ActiveEffect", stale); } catch (err) { console.error(`TSL | Bond status cleanup failed on ${a.name}:`, err); } }
+      if (stale.length) { try { await TSLBondAuras._drop(a, stale); } catch (err) { console.error(`TSL | Bond status cleanup failed on ${a.name}:`, err); } }
     }
     const reach = TSLBondAuras.reach(), withAura = TSLBondAuras.range() > 0;
     // One set per actor: a character on the map twice carries each bond once (its nearest).
@@ -303,7 +331,7 @@ class TSLBondAuras {
       create.push(data);
     }
     drop.push(...[...have.values()].map(e => e.id));
-    if (drop.length) await actor.deleteEmbeddedDocuments("ActiveEffect", drop);
+    if (drop.length) await TSLBondAuras._drop(actor, drop);
     if (create.length) await actor.createEmbeddedDocuments("ActiveEffect", create);
   }
 
