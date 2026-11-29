@@ -86,14 +86,25 @@ Hooks.once("vtools.ready", () => {
  * Rescue chronicle data written to TOKEN DELTAS by pre-1.9.5 versions (each
  * unlinked token kept a private copy). Merge it into the world actor and wipe
  * the delta. GM client, idempotent.
+ *
+ * It reads the scenes' stored data, not their tokens. A token's `delta` is
+ * built the first time it is asked for, and with it the token's synthetic
+ * actor - every item of its NPC. Asking every unlinked token of every scene
+ * (314 on 113 scenes in the user's world) at each GM load built them all, on
+ * scenes nobody had open, and kept them: ~3.5 GB allocated after ready, and
+ * an iPhone dropped the world (measured 2026-11-29). Only a token that holds
+ * such data is built now.
  */
 async function migrateTokenChronicles() {
   if (!game.user?.isGM) return;
   for (const scene of game.scenes ?? []) {
-    for (const tok of scene.tokens ?? []) {
-      if (tok.actorLink) continue;
-      const delta = tok.delta?.flags?.[TSL_SCOPE];
-      if (!delta || foundry.utils.isEmpty(delta)) continue;
+    for (const src of scene._source?.tokens ?? []) {
+      if (src.actorLink) continue;
+      const stored = src.delta?.flags?.[TSL_SCOPE];
+      if (!stored || foundry.utils.isEmpty(stored)) continue;
+      const tok = scene.tokens.get(src._id);
+      if (!tok) continue;
+      const delta = tok.delta?.flags?.[TSL_SCOPE] ?? stored;
       const base = game.actors.get(tok.actorId);
       if (!base) continue;
       try {

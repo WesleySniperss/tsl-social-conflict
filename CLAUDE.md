@@ -149,3 +149,4 @@ tools/preview.js        static renders + headless-Chrome screenshots of every su
 ## Developer notes
 - The author runs Foundry v13/v14 in a Ukrainian locale; other modules: `a5e-mancer`, `enhancedcombathud-a5e`, `epic-rolls-ua`, `lockpick-minigame`, `vtools`.
 - Releases: bump the version, commit, push to main, `git archive` the zip, `gh release create vX.Y.Z <zip> module.json`, verify the latest manifest — only when the user asks to push.
+- **Never touch `token.delta` or `token.actor` across all scenes.** On v14 both are built on first access, and the delta brings the token's whole synthetic actor (every item of its NPC). `migrateTokenChronicles` did it for every unlinked token of every scene at each GM load: 314 tokens on 113 scenes, ~3.5 GB allocated after ready, and the user's iPhone dropped the world (2026-11-29). Read `scene._source.tokens` (plain data) and build only the token that needs it.
