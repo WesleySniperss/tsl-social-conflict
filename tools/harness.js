@@ -182,7 +182,8 @@ function makeActor(id, { cha = 0, wis = 0, con = 0, int = 0 } = {}, { npc = fals
         const e = effects.find((x) => x.id === u._id);
         if (!e) continue;
         const { _id, ...rest } = clone(u);
-        Object.assign(e, rest);
+        // Foundry expands "a.b.c" keys into nested data — so does the stub.
+        for (const [k, v] of Object.entries(rest)) { if (k.includes(".")) setProperty(e, k, v); else e[k] = v; }
         if (rest.statuses) e.statuses = new Set(rest.statuses);
       }
       return arr;
@@ -763,7 +764,7 @@ if (require.main === module) (async () => {
     await TE.mark(h, "guilty");
     ok(`Guilty is a state, toward everyone: whoever talks to them from the heart rolls with advantage — and nobody is asked “toward whom”`, TE.has(h, "guilty") && !/→/.test(lastCard())
       && T.chance(q, h, { technique: "appeal" }).open === "guilty" && T.chance(p, h, { technique: "appeal" }).open === "guilty");
-    ok(`…the card says what it gives and takes — sincerity without lies: Persuasion and Insight with advantage, Deception and initiative with disadvantage`, /sincerity without lies/.test(lastCard()) && /Persuasion and Insight with advantage/.test(lastCard()) && /initiative with disadvantage/.test(lastCard()));
+    ok(`…the card says what it gives and takes — sincerity without lies: Insight with advantage, Deception with disadvantage`, /sincerity without lies/.test(lastCard()) && /Insight with advantage/.test(lastCard()) && /Deception with disadvantage/.test(lastCard()));
     ok(`…marked again, it comes off`, (await TE.mark(h, "guilty")) === "removed" && !TE.has(h, "guilty"));
     game.user.isGM = false; d.isOwner = false;
     const byPlayer = await TE.mark(d, "angry");
@@ -836,10 +837,15 @@ if (require.main === module) (async () => {
   // ═══ Emotions ═══════════════════════════════════════════════════════
   {
     const E = R.EMOTIONS, TE = R.TSLEmotions;
-    ok(`five emotions: each a strength and a weakness (advantage and disadvantage), an opening, and a drive, as a compulsion — Revenge, Escape, Atonement, Recognition, Oblivion — with when it's done; no scars (the user, 2026-11-20: «шрами приберемо»)`,
+    ok(`five emotions (3.23 — the user's Anger and Fear, Shame, Guilt, Grief): each a strength and a weakness, an opening, and a drive, as a compulsion — Outburst, Escape, Atonement, Support, Mourning — with when it's done; no scars`,
       R.EMOTION_ORDER.length === 5 && R.EMOTION_ORDER.every((id) => E[id].edge.length && E[id].flaw.length && E[id].edgeText && E[id].flawText && E[id].theme
         && R.APPROACHES[E[id].opens] && E[id].clear && E[id].drive && !("scar" in E[id]))
-      && R.EMOTION_ORDER.map((id) => E[id].drive).join() === "Revenge,Escape,Atonement,Recognition,Oblivion" && typeof R.TSLEmotions.scars === "undefined" && typeof R.TSLEmotions.addScar === "undefined");
+      && R.EMOTION_ORDER.map((id) => E[id].drive).join() === "Outburst,Escape,Atonement,Support,Mourning"
+      && R.EMOTION_ORDER.map((id) => E[id].label).join() === "Angry,Frightened,Guilty,Ashamed,Grieving"
+      && typeof R.TSLEmotions.scars === "undefined" && typeof R.TSLEmotions.addScar === "undefined");
+    ok(`…three give a power once per short rest: Anger one attack with advantage, Guilt a blow taken for an ally, Shame a Hide as a bonus action`,
+      E.angry.power?.fx === "attack" && /reaction/.test(E.guilty.power?.text) && /Hide as a bonus action/.test(E.insecure.power?.text) && !E.frightened.power && !E.hopeless.power
+      && /Disengage as a bonus action/.test(E.frightened.edgeText));
     ok(`every nature hurts with an emotion of its own`, R.SOCIAL_ARCHETYPES.every((a) => E[a.hurts]) && new Set(R.SOCIAL_ARCHETYPES.map((a) => a.hurts)).size === 5);
     globalThis.CONFIG = globalThis.CONFIG ?? {};
     CONFIG.statusEffects = [{ id: "dead", name: "Dead", img: "icons/svg/skull.svg" }];
@@ -848,7 +854,7 @@ if (require.main === module) (async () => {
 
     const p = pc("eP"), q = pc("eQ"), n = npc("eN", "tyrant"), m = npc("eM", "martyr");
     const emo = (src, tgt, tech) => T.preview(src, tgt, { technique: tech }).emo;
-    const nums = (src, tgt, tech) => T.preview(src, tgt, { technique: tech }).parts.filter((x) => /Angry|Hopeless|Guilty/.test(x.label));
+    const nums = (src, tgt, tech) => T.preview(src, tgt, { technique: tech }).parts.filter((x) => /Angry|Grieving|Guilty/.test(x.label));
     await TE.add(p, "angry", { by: "eN" });
     ok(`Angry — strength without sight: Intimidation with advantage (a Demand rolls it), Insight with disadvantage (a Read rolls it); Persuasion untouched — and no number in the sum (the user: «плюси на емоції мені теж не подобаються»)`,
       emo(p, n, "demand").adv.join() === "Angry" && emo(p, n, "read").dis.join() === "Angry" && !emo(p, n, "appeal").adv.length && !emo(p, n, "appeal").dis.length
@@ -856,10 +862,10 @@ if (require.main === module) (async () => {
     { const odds = T.chance(p, n, { technique: "demand" }), calm = T.chance(q, n, { technique: "demand" });
       ok(`…the odds count it: a Demand rolls with advantage (${Math.round(calm.p * 100)}% → ${Math.round(odds.p * 100)}%)`, odds.mode === "adv" && calm.mode === "normal" && odds.p > calm.p); }
     await TE.add(q, "hopeless");
-    ok(`Hopeless — fearlessness without faith: Persuasion with disadvantage (an Argument rolls it)`, emo(q, n, "argument").dis.join() === "Hopeless");
+    ok(`Grieving — fearlessness without strength: Persuasion with disadvantage (an Argument rolls it)`, emo(q, n, "argument").dis.join() === "Grieving");
     await TE.add(q, "guilty", { by: "eM" });
-    ok(`one at a time: Guilty pushes Hopeless out — and Guilt's strength is Persuasion with advantage`,
-      TE.of(q).map((e) => e.id).join() === "guilty" && emo(q, n, "argument").adv.join() === "Guilty" && !emo(q, n, "argument").dis.length);
+    ok(`one at a time: Guilty pushes Grieving out — Guilt's strength is Insight (a Watch rolls it), its weakness Deception (a lie)`,
+      TE.of(q).map((e) => e.id).join() === "guilty" && emo(q, n, "read").adv.join() === "Guilty" && emo(q, n, "deceive").dis.join() === "Guilty" && !emo(q, n, "argument").dis.length);
     await TE.add(n, "frightened", { by: "eP" });
     ok(`a Frightened NPC: Pressure against them rolls with advantage — for whoever talks to them`, R.TSLEmotions.opening(q, n, "pressure") === "frightened" && !R.TSLEmotions.opening(q, n, "heart"));
     await TE.add(m, "guilty", { by: "eP" });
@@ -867,25 +873,60 @@ if (require.main === module) (async () => {
     // On the sheet, by itself: the system's own roll modes, ADD ±1 — so the system counts them as D&D does.
     const fxOf = (a, id) => a.effects.find((e) => e.flags?.[SCOPE]?.emotion?.id === id);
     const modes = (fx) => (fx?.changes ?? []).map((c) => `${c.key}=${c.value}`).sort().join(" ");
-    ok(`on the sheet, by itself (a5e): Angry — melee attacks and Intimidation with advantage, Insight and Dexterity saves with disadvantage; every change ADD ±1, no number`,
-      modes(fxOf(p, "angry")) === ["system.abilities.dex.save.rollMode=-1", "system.rolls.attack.meleeSpellAttack.outgoing.rollMode=1", "system.rolls.attack.meleeWeaponAttack.outgoing.rollMode=1", "system.skills.ins.rollMode=-1", "system.skills.itm.rollMode=1"].sort().join(" ")
-      && fxOf(p, "angry").changes.every((c) => c.mode === 2) && /Gives:/.test(fxOf(p, "angry").description) && /Revenge/.test(fxOf(p, "angry").description) && /long rest/.test(fxOf(p, "angry").description));
-    ok(`…a Frightened NPC's too: initiative and Dexterity saves with advantage, attack rolls and Intimidation with disadvantage`,
-      modes(fxOf(n, "frightened")).includes("system.attributes.initiative.rollMode=1") && modes(fxOf(n, "frightened")).includes("system.skills.itm.rollMode=-1")
-      && (fxOf(n, "frightened").changes.filter((c) => /outgoing\.rollMode/.test(c.key) && c.value === -1).length === 4));
+    ok(`on the sheet, by itself (a5e): Angry — Intimidation with advantage, Insight and Perception with disadvantage; every change ADD ±1, no number`,
+      modes(fxOf(p, "angry")) === ["system.skills.ins.rollMode=-1", "system.skills.itm.rollMode=1", "system.skills.prc.rollMode=-1"].sort().join(" ")
+      && fxOf(p, "angry").changes.every((c) => c.mode === 2) && /Gives:/.test(fxOf(p, "angry").description) && /Outburst/.test(fxOf(p, "angry").description)
+      && /Fury/.test(fxOf(p, "angry").description) && /long rest/.test(fxOf(p, "angry").description));
+    ok(`…a Frightened NPC's too: Perception with advantage — and Wisdom saves with disadvantage only while the one who frightened them is in sight (a second, silent effect; not on the emotion itself)`,
+      modes(fxOf(n, "frightened")) === "system.skills.prc.rollMode=1" && /Disengage/.test(fxOf(n, "frightened").description));
+    { // Fear's flaw follows sight: the one who frightened them on this map with them — the silent part comes; gone — it goes.
+      const partOf = (a) => a.effects.find((e) => e.flags?.[SCOPE]?.emotionPart);
+      const tokP = { actor: p, document: {} }, tokN = { actor: n, document: {} };
+      await TE.refreshSight([tokP, tokN]);
+      const inSight = partOf(n);
+      await TE.refreshSight([tokN]);
+      const outOfSight = partOf(n);
+      const fq = pc("eFq"); await TE.add(fq, "frightened");
+      ok(`…in sight, Wisdom saves with disadvantage (${modes(inSight)}); out of sight, nothing — and fear with no one to watch for takes it always`,
+        modes(inSight) === "system.abilities.wis.save.rollMode=-1" && !inSight.statuses?.size && !outOfSight
+        && modes(fxOf(fq, "frightened")) === ["system.abilities.wis.save.rollMode=-1", "system.skills.prc.rollMode=1"].sort().join(" ")); }
     game.system.id = "dnd5e";
     const d5 = modes({ changes: R.TSLEmotions.sheetChanges("hopeless") }), d5a = modes({ changes: R.TSLEmotions.sheetChanges("angry") });
+    const d5s = modes({ changes: R.TSLEmotions.sheetChanges("insecure") });
     game.system.id = "a5e";
-    ok(`…on dnd5e through its own keys: Hopeless — can't be frightened, Persuasion and death saves with disadvantage; Angry — melee weapon and spell attacks with advantage`,
-      d5 === ["system.attributes.death.roll.mode=-1", "system.skills.per.roll.mode=-1", "system.traits.ci.value=frightened"].sort().join(" ")
-      && d5a.includes("system.rolls.attack.mwak.mode=1") && d5a.includes("system.rolls.attack.msak.mode=1") && d5a.includes("system.abilities.dex.save.roll.mode=-1"));
-    const again = await TE.add(p, "angry");
-    ok(`already Angry, Angry again: it simply stays — one effect, nothing more (no scars)`,
-      again.added === false && TE.has(p, "angry") && p.effects.filter((e) => e.flags?.[SCOPE]?.emotion?.id === "angry").length === 1 && emo(p, n, "read").dis.join() === "Angry");
-    await p.createEmbeddedDocuments("ActiveEffect", [{ name: "Insecure", statuses: ["tsl-emo-insecure"] }]);
+    ok(`…on dnd5e through its own keys: Grieving — can't be frightened, initiative and Persuasion with disadvantage; Angry — Insight and Perception with disadvantage`,
+      d5 === ["system.attributes.init.roll.mode=-1", "system.skills.per.roll.mode=-1", "system.traits.ci.value=frightened"].sort().join(" ")
+      && d5a.includes("system.skills.itm.roll.mode=1") && d5a.includes("system.skills.prc.roll.mode=-1"));
+    ok(`…Ashamed — the user's own −1: to attack rolls and saving throws, as plain numbers; Stealth with advantage`,
+      d5s.includes("system.skills.ste.roll.mode=1") && d5s.includes("system.bonuses.abilities.save=-1") && d5s.includes("system.bonuses.mwak.attack=-1") && d5s.includes("system.bonuses.rsak.attack=-1"));
+    { // The same again, while they carry it: it simply stays (the second stage was dropped — the user, 2026-11-30).
+      const again = await TE.add(p, "angry");
+      ok(`already Angry, Angry again: it simply stays — one effect, nothing more (no second stage, no scars)`,
+        again.added === false && !again.deepened && TE.has(p, "angry") && p.effects.filter((e) => e.flags?.[SCOPE]?.emotion?.id === "angry").length === 1
+        && fxOf(p, "angry").name === "Angry" && !("stage" in fxOf(p, "angry").flags[SCOPE].emotion) && emo(p, n, "read").dis.join() === "Angry"
+        && typeof TE.overwhelm === "undefined" && typeof TE.deepen === "undefined" && !("overwhelm" in T.preview(p, n, { technique: "argument" })));
+      await TE.unset(p, "angry"); }
+    { // Its power: once per short rest.
+      const f = pc("ePow"); await TE.add(f, "angry");
+      const used = await TE.usePower(f, "angry");
+      const moment = f.effects.find((e) => e.flags?.[SCOPE]?.bondMoment);
+      ok(`Fury — once per short rest: advantage on the next attack roll, on the sheet; a card says so`,
+        used && TE.of(f)[0].used && moment?.flags[SCOPE].bondMoment.gifts.attack === true && modes(moment).includes("outgoing.rollMode=1") && /Fury/.test(lastCard()) && /short rest/.test(lastCard()));
+      ok(`…not twice`, (await TE.usePower(f, "angry")) === false);
+      ok(`…an attack ends the moment, any other roll doesn't`, R.TSLBondMoments.isAttack({ type: "attack" }) && R.TSLBondMoments.isAttack({ system: { rollData: [{ type: "attack" }] } })
+        && !R.TSLBondMoments.isAttack({ system: { rollData: [{ type: "skillCheck" }] } }));
+      await TE.restReady(f);
+      ok(`…a short rest readies it again`, TE.of(f)[0].used === false); }
+    await p.createEmbeddedDocuments("ActiveEffect", [{ name: "Ashamed", statuses: ["tsl-emo-insecure"] }]);
     ok(`a status toggled by hand on the HUD counts`, TE.has(p, "insecure"));
+    await TE.unset(p, "insecure");
+    await TE.add(p, "angry");
     await TE.clear(p, "angry", "eQ");
     ok(`let go — a friend's comfort; one line in the chat, and no reward`, !TE.has(p, "angry") && /lets go of Angry/.test(lastCard()) && /comforts them/.test(lastCard()) && !/Inspiration/.test(lastCard()));
+    { const sh = pc("eSh"); sh.system.attributes.inspiration = false;
+      await TE.add(sh, "insecure");
+      await TE.clear(sh, "insecure", "eQ");
+      ok(`…but Shame drives to support: a friend standing by IS it done — Inspiration`, !TE.has(sh, "insecure") && sh.system.attributes.inspiration === true && /comforts them/.test(lastCard())); }
     { const q = pc("eInsp"); q.system.attributes.inspiration = false;
       await TE.add(q, "frightened");
       const r = await TE.clear(q, "frightened", "act");
@@ -938,18 +979,19 @@ if (require.main === module) (async () => {
     const plain = await roll(s1, t1, { technique: "argument", size: "small" }, [2]);
     ok(`a plain miss while Frightened leaves nothing more`, plain.grade === "failure" && TE.of(s1).map((e) => e.id).join() === "frightened");
     await roll(s1, t1, { technique: "argument", size: "small" }, [1]);
-    ok(`a bad miss (a 1) while still Frightened: Frightened again — it stays, and the card says what it drives to (Escape)`, TE.of(s1).map((e) => e.id).join() === "frightened" && !/scar/i.test(lastCard()));
+    ok(`a bad miss (a 1) while still Frightened: Frightened again — it simply stays (no second stage, no scar)`,
+      TE.of(s1).map((e) => e.id).join() === "frightened" && !/takes hold/.test(lastCard()) && !/scar/i.test(lastCard()));
     const s2 = pc("eU"), h = npc("eH", "hermit");
     await roll(s2, h, { technique: "read" }, [3]);
     ok(`a Read that misses costs no emotion`, TE.of(s2).length === 0);
     const c = npc("eC", "exalted");                                         // Idol hurts Insecure — but heartbreak is Hopeless
     await BS.add("eU", "eC", { type: "crush", attitude: 2 });               // nothing known of what they want: the Seduce leans on what's between them
     await roll(s2, c, { technique: "seduce", size: "costly" }, [1, 1]);
-    ok(`a Seduce that leaned on what's between you, refused: a broken heart — Hopeless (not the nature's Insecure)`, TE.has(s2, "hopeless") && !TE.has(s2, "insecure") && /heartbreak/.test(lastCard()));
+    ok(`a Seduce that leaned on what's between you, refused: a broken heart — Grieving (not the nature's Ashamed)`, TE.has(s2, "hopeless") && !TE.has(s2, "insecure") && /heartbreak/.test(lastCard()));
     const s2b = pc("eU2"), c2 = npc("eC2", "exalted");
     await SAM.setKnown(c2, { desire: true });
     await roll(s2b, c2, { technique: "seduce", size: "costly" }, [2, 3]);
-    ok(`…one that played on their Desire is just a no: the nature's own emotion (Insecure), no heartbreak`, TE.has(s2b, "insecure") && !TE.has(s2b, "hopeless") && /turns it down/.test(lastCard()));
+    ok(`…one that played on their Desire is just a no: the nature's own emotion (Ashamed), no heartbreak`, TE.has(s2b, "insecure") && !TE.has(s2b, "hopeless") && /turns it down/.test(lastCard()));
     const s3 = pc("eV"), d = npc("eD", "duelist");                          // key Pressure
     for (let i = 0; i < 3; i++) await roll(s3, d, { technique: "demand", size: "small" }, [12, 12]);
     ok(`winning by Pressure costs: they hold a String on you — while you hold one on them (one each way)`, SS.countOn("eD", "eV") === 1 && SS.countOn("eV", "eD") === 1);
@@ -1006,7 +1048,7 @@ if (require.main === module) (async () => {
     await R.TSLEmotions.add(p, "insecure");
     await R.TSLGMActions.handle({ action: "invokeBond", args: { actorId: "spP", bondId: sigOf().id, tier: 2, emo: "insecure" } });
     ok(`●● is used: a Friend's “Steady me” lets the emotion go — and is spent until a long rest`,
-      sigOf().abUsed && !R.TSLEmotions.has(p, "insecure") && /Steady me/.test(lastCard()) && /lets go of Insecure/.test(lastCard()) && /long rest/.test(lastCard()));
+      sigOf().abUsed && !R.TSLEmotions.has(p, "insecure") && /Steady me/.test(lastCard()) && /lets go of Ashamed/.test(lastCard()) && /long rest/.test(lastCard()));
     await R.TSLEmotions.add(p, "angry");
     const abCards = globalThis.__cards.length;
     await R.TSLGMActions.handle({ action: "invokeBond", args: { actorId: "spP", bondId: sigOf().id, tier: 2 } });
@@ -1067,16 +1109,16 @@ if (require.main === module) (async () => {
     await A._refresh();
     const [aura] = statusOf(p), [liege] = statusOf(fr);
     ok(`the bond is a status on the token like any other: "${aura?.name}" — its own icon, tinted the way it runs, the aura on the sheet (●●●: +3 on its lever): ${aura?.description?.replace(/<[^>]+>/g, "") ?? "none"}`,
-      !!aura && aura.name === "Sworn ●●● — spF" && [...aura.statuses].includes("tsl-bond-sworn") && aura.img === "modules/tsl-social-conflict/icons/badges/bond-sworn.svg"
+      !!aura && aura.name === "Sworn ●●● — spF" && [...aura.statuses].includes("tsl-bond-sworn") && aura.img === "modules/tsl-social-conflict/icons/glyphs/bond-sworn.svg"
       && !aura.tint && aura.changes.length > 0 && /Oathbound/.test(aura.description) && /\+3 to saving throws/.test(aura.description) && /\+1 AC/.test(aura.description)
       && aura.showIcon === CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS && aura.system?.effectType === "condition" && [...aura.statuses].includes("tsl-social"));
-    { const dir = require("path").join(__dirname, "..", "icons", "badges");
+    { const dir = require("path").join(__dirname, "..", "icons", "glyphs");
       const used = [...R.BOND_TYPES.map((t) => t.statusImg), ...Object.values(R.EMOTIONS).map((e) => e.img)].map((p) => p.split("/").pop());
       const lic = fs.readFileSync(require("path").join(dir, "LICENSE.md"), "utf8");
       const svgs = used.filter((n) => fs.existsSync(require("path").join(dir, n))).map((n) => fs.readFileSync(require("path").join(dir, n), "utf8"));
-      ok(`every status has its own badge, on disk and credited (Font Awesome Free, CC BY 4.0): ${used.length} badges, one picture each — no tint`,
-        used.every((n) => fs.existsSync(require("path").join(dir, n)) && lic.includes(n)) && new Set(used).size === used.length && /CC BY 4\.0/.test(lic));
-      ok(`…a white glyph with a dark rim, like the platform's own statuses — no coloured shape behind it (the user: «Надто кольорові»)`,
+      ok(`every status has its own badge, on disk and credited (game-icons.net, CC BY 3.0): ${used.length} badges, one picture each — no tint`,
+        used.every((n) => fs.existsSync(require("path").join(dir, n)) && lic.includes(n)) && new Set(used).size === used.length && /CC BY 3\.0/.test(lic) && /game-icons\.net/.test(lic));
+      ok(`…a plain white glyph, drawn as a5e draws its own statuses — no coloured shape behind it (the user: «бери другі значки, в стилі а5е!»)`,
         svgs.length === used.length && svgs.every((s) => !/<(circle|rect)\b/.test(s) && (s.match(/fill="#[0-9a-f]{6}"/gi) ?? []).every((f) => /#ffffff/i.test(f)))); }
     ok(`…and the other one carries it from their side: "${liege?.name}"`, !!liege && liege.name === "Liege ●●● — spP" && [...liege.statuses].includes("tsl-bond-liege") && aura.img !== liege.img);
     const fxCount = p.effects.length;
@@ -1136,7 +1178,7 @@ if (require.main === module) (async () => {
     { const redone = em.effects.find((e) => e.flags?.[SCOPE]?.emotion?.id === "frightened");
       ok(`…one made before is written anew on the GM's load — the newest one, as only one is carried: shown on the token, a status of the system's, with its strength and weakness`,
         !!redone && redone.id !== "oldEmo" && redone.showIcon === CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS && redone.system?.effectType === "condition"
-        && redone.changes.length > 2 && redone.changes.every((c) => c.mode === 2) && redone.flags[SCOPE].emotion.fx === R.EMOTION_FX_VERSION && R.TSLEmotions.of(em).length === 1); }
+        && redone.changes.length >= 1 && redone.changes.every((c) => c.mode === 2) && redone.flags[SCOPE].emotion.fx === R.EMOTION_FX_VERSION && R.TSLEmotions.of(em).length === 1); }
     game.combat = wasCombat;
     Object.assign(canvas, { ready: was.ready, grid: was.grid }); canvas.tokens.placeables = was.placeables;
   }
@@ -1169,7 +1211,7 @@ if (require.main === module) (async () => {
       && /String on them/.test(txt(rivalSt)) && !/String on you/.test(txt(rivalSt)));
     ok(`it is one of the system's statuses: a5e lists it in its own Effects Panel (a "condition"), drawn on the token, and that panel can take it off without a throw (two statuses)`,
       friendSt.system?.effectType === "condition" && friendSt.showIcon === CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS
-      && friendSt.statuses.join() === "tsl-bond-friend,tsl-social" && friendSt.img === "modules/tsl-social-conflict/icons/badges/bond-friend.svg" && !rivalSt.tint && rivalSt.img === "modules/tsl-social-conflict/icons/badges/bond-rival.svg");
+      && friendSt.statuses.join() === "tsl-bond-friend,tsl-social" && friendSt.img === "modules/tsl-social-conflict/icons/glyphs/bond-friend.svg" && !rivalSt.tint && rivalSt.img === "modules/tsl-social-conflict/icons/glyphs/bond-rival.svg");
     game.system.id = "dnd5e";
     ok(`…on dnd5e nothing of a5e's is written: the token and the sheet show it as they show any effect`, st("nrF").system === undefined && st("nrF").showIcon === CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS);
     game.system.id = "a5e";
@@ -1178,7 +1220,7 @@ if (require.main === module) (async () => {
       ["panelHTML", "rowHTML", "pairs", "update", "register", "enabled"].every((k) => N[k] === undefined) && !fs.readFileSync(path.join(ROOT, "scripts", "main.js"), "utf8").includes("bondNearShow")
       && !fs.readFileSync(path.join(ROOT, "styles", "tsl.css"), "utf8").includes("tsl-bond-near"));
     ok(`the Chronicle shows what the token carries, with the same icon: ${mineNow.map((w) => w.type.label + " — " + w.partner.name).join(", ")}`,
-      /tsl-bs-chip/.test(N.chipHTML(mineNow[0])) && /Rival/.test(N.chipHTML(mineNow[0])) && /<img class="tsl-bs-ico" src="modules\/tsl-social-conflict\/icons\/badges\/bond-rival\.svg"/.test(N.chipHTML(mineNow[0])));
+      /tsl-bs-chip/.test(N.chipHTML(mineNow[0])) && /Rival/.test(N.chipHTML(mineNow[0])) && /<img class="tsl-bs-ico" src="modules\/tsl-social-conflict\/icons\/glyphs\/bond-rival\.svg"/.test(N.chipHTML(mineNow[0])));
     game.user = { id: "pl1", isGM: false, name: "Player" };
     tR.document.hidden = true;
     ok(`…a token the GM hid is never listed for a player`, ids(N.statusesOf(me)) === "nrF");
@@ -1517,9 +1559,9 @@ if (require.main === module) (async () => {
     const result = await render(P, "talk", { _tTarget: "uiN", _tResult: { technique: "appeal", grade: "success", total: 17, dc: 14, rel: "key", paid: true } });
     await R.TSLEmotions.add(P, "frightened", { by: "uiN" });
     await R.TSLEmotions.add(N, "insecure", { by: "uiP" });
-    const felt = await render(P, "talk", { _tTarget: "uiN", _tTech: "demand" });
+    const felt = await render(P, "talk", { _tTarget: "uiN", _tTech: "appeal" });
     ok(`Talk shows what weighs on you (with ×) and what they feel — and it counts in the roll`, !bad(felt)
-      && /class="tsl-state /.test(felt) && /data-emo-clear="uiP"/.test(felt) && /Feeling/.test(felt) && /Insecure/.test(felt) && /with disadvantage — Intimidation: Frightened/.test(felt));
+      && /class="tsl-state /.test(felt) && /data-emo-clear="uiP"/.test(felt) && /Feeling/.test(felt) && /Ashamed/.test(felt) && /they(?:'|&#39;)re Ashamed/.test(felt));
     ok(`the result shows where you rolled`, !bad(result) && /Appeal: They do it — for a price/.test(result) && /you paid their price/.test(result));
     const bonds = await render(P, "bonds", { _expandedBonds: new Set([BS.find("uiP", "uiN").id]) });
     ok(`bonds: type, strength, the String — Invest and Pull (no Hurt any more)`, !bad(bonds) && /tsl-str-track/.test(bonds) && /Pull \+5/.test(bonds) && /data-invest="uiN"/.test(bonds) && !/data-hurt=/.test(bonds) && /Rival/.test(bonds));
@@ -1532,8 +1574,8 @@ if (require.main === module) (async () => {
     const everyTab = await Promise.all(["bonds", "talk", "codex"].map((t) => render(P, t, { _tTarget: "uiN" })));
     const firstTab = await render(P, "profile");
     ok(`what weighs on them: on the first tab, five tiles — the lit one with what it gives and takes (no number); a compact strip at the top of every other — the emotion by name (the rest in its tooltip), × to let it go, and Change for its player`,
-      everyTab.every((h) => !bad(h) && /class="tsl-state "/.test(h) && /Frightened/.test(h) && !/tsl-emo-eff/.test(h.split('class="tsl-body"')[0]) && /attack rolls and Intimidation with disadvantage/.test(h) && /data-emo-clear="uiP"/.test(h) && /data-state-open/.test(h))
-      && /Frightened/.test(firstTab) && /tsl-tile-up/.test(firstTab) && /tsl-tile-down/.test(firstTab) && /attacks, Intimidation/.test(firstTab) && !/−2/.test(firstTab.split("tsl-tiles")[1] ?? "") && /data-state-emo="frightened"[^>]*aria-pressed="true"/.test(firstTab));
+      everyTab.every((h) => !bad(h) && /class="tsl-state "/.test(h) && /Frightened/.test(h) && !/tsl-emo-eff/.test(h.split('class="tsl-body"')[0]) && /Wisdom saves with disadvantage/.test(h) && /data-emo-clear="uiP"/.test(h) && /data-state-open/.test(h))
+      && /Frightened/.test(firstTab) && /tsl-tile-up/.test(firstTab) && /tsl-tile-down/.test(firstTab) && /Perception, Disengage/.test(firstTab) && !/−2/.test(firstTab.split("tsl-tiles")[1] ?? "") && /data-state-emo="frightened"[^>]*aria-pressed="true"/.test(firstTab));
     const mineOpen = await render(P, "profile", { _stateOpen: true });
     ok(`…Change opens every emotion as a switch, for the player on their own character — no scars`, !bad(mineOpen) && (mineOpen.match(/data-state-emo="/g) ?? []).length === 5 && !/data-state-scar=/.test(mineOpen));
     P.isOwner = false;
@@ -1570,7 +1612,7 @@ if (require.main === module) (async () => {
         && !bad(npcFirst) && (npcFirst.match(/data-state-emo="/g) ?? []).length === 5 && npcFirst.indexOf("What weighs on them") < npcFirst.indexOf("Nature"));
       const pcOpen = await render(Q, "profile", { _stateOpen: true });
       ok(`…on a character, the same five — and nobody is asked “toward whom”: an emotion is toward everyone; each switch says what it gives, takes and drives to`, !bad(pcOpen) && !/data-state-scar=/.test(pcOpen) && !/tsl-state-toward/.test(pcOpen)
-        && /Gives:/.test(pcOpen) && /Takes:/.test(pcOpen) && /death saving throws/.test(pcOpen) && /Drives to:/.test(pcOpen) && /Oblivion/.test(pcOpen));
+        && /Gives:/.test(pcOpen) && /Takes:/.test(pcOpen) && /no strength left/.test(pcOpen) && /Drives to:/.test(pcOpen) && /Mourning/.test(pcOpen));
       const app = new R.SocialFencingApp(N);
       await app._toggleState("emo", "angry");
       const on = R.TSLEmotions.has(N, "angry");
@@ -1660,7 +1702,7 @@ if (require.main === module) (async () => {
     await R.TSLEmotions.add(N, "insecure", { by: "uiP" });
     const sheet = await render(N, "talk");
     ok(`an NPC's own Talk tab is the GM's live screen — how they take each approach, how they hit back, the lies they believe`, !bad(sheet) && /Playing them/.test(sheet) && /Yes, but/.test(sheet)
-      && /leaves the speaker <b>Insecure<\/b>/.test(sheet) && (sheet.match(/class="tsl-take tsl-take--/g) ?? []).length === 3 && /tsl-take--key/.test(sheet) && /tsl-take--wall/.test(sheet)
+      && /leaves the speaker <b>Ashamed<\/b>/.test(sheet) && (sheet.match(/class="tsl-take tsl-take--/g) ?? []).length === 3 && /tsl-take--key/.test(sheet) && /tsl-take--wall/.test(sheet)
       && /Your own weakness/.test(sheet) && !/act out its face/.test(sheet) && !/After a no/.test(sheet) && /Help with a hook/.test(sheet) && /data-lie-out="lie1"/.test(sheet) && /Lyra lied to them/.test(sheet));
     ok(`…and what the talk did, marked there with no roll: what came out, the emotions the words left — all five, toward no one in particular`, /From the talk/.test(sheet)
       && /data-known="desire"/.test(sheet) && /data-gm-feel="frightened"/.test(sheet) && /tsl-feel on" data-gm-feel="insecure"/.test(sheet) && /data-gm-feel="guilty"/.test(sheet) && !/data-toward/.test(sheet));
@@ -1668,7 +1710,7 @@ if (require.main === module) (async () => {
     ok(`…their Agenda and their Line are there too: what they're after, and where it stops`, /Agenda/.test(sheet) && /Keep the gate shut/.test(sheet) && /Their Line/.test(sheet) && /Never kneel/.test(sheet));
     ok(`…and the GM can mark what their words left on each character here`, /Their words landed on:/.test(sheet) && /data-gm-feel="angry" data-on="uiP"/.test(sheet) && /data-gm-feel="guilty" data-on="uiQ"/.test(sheet));
     const marked = await R.TSLEmotions.mark(Q, "insecure");
-    ok(`…a mark lands on the character: a card says what it gives and takes, and Talk shows it`, marked === "added" && R.TSLEmotions.has(Q, "insecure") && /The words landed/.test(lastCard()) && /Insecure/.test(lastCard()) && /vigilance without footing/.test(lastCard()));
+    ok(`…a mark lands on the character: a card says what it gives and takes, and Talk shows it`, marked === "added" && R.TSLEmotions.has(Q, "insecure") && /The words landed/.test(lastCard()) && /Ashamed/.test(lastCard()) && /unseen without footing/.test(lastCard()));
     await R.TSLEmotions.mark(Q, "insecure");
     ok(`…and a click takes it back — a correction`, !R.TSLEmotions.has(Q, "insecure"));
     await R.TSLEmotions.mark(Q, "guilty", { by: "uiN" });

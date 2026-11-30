@@ -324,12 +324,30 @@ class SocialFencingApp extends _SocialAppBase {
       const by = f ? game.actors.get(f.by)?.name : null;
       const click = !can ? "" : !on ? _t("Click: put it on — no roll. It pushes out the one before.")
         : game.user.isGM ? _t("Click: acted out (Inspiration), calmed, or a mistake.") : _t("Click: acted it out? The GM confirms.");
-      const tip = `<b>${d.label}</b> — ${d.theme}${by ? ` (${_t("from {name}", { name: by })})` : ""}<br>${_t("Gives:")} ${d.edgeText}.<br>${_t("Takes:")} ${d.flawText}.<br>${_t("For others:")} ${d.opensText}.<br><i>${_t("Drives to:")} <b>${d.drive}</b> — ${d.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>${click ? `<br>${click}` : ""}`;
+      const tip = `<b>${esc(d.label)}</b>${by ? ` (${_t("from {name}", { name: by })})` : ""} — ${TSLEmotions.describe(id)}${click ? `<br>${click}` : ""}`;
       return tile({ on, img: d.img, label: d.label, color: d.color, data: `data-state-emo="${id}"`, tip,
         sub: up(d.edgeShort) + down(d.flawShort) + `<small class="tsl-tile-drive"><i class="fas fa-angles-right"></i> ${esc(d.drive)}</small>`
           + (pc ? "" : `<small class="tsl-tile-open"><i class="fas fa-door-open"></i> ${esc(_t("{approach} — advantage", { approach: APPROACHES[d.opens]?.label ?? "" }))}</small>`) });
     }).join("");
-    return `<div class="tsl-tiles">${emo}</div>`;
+    return `<div class="tsl-tiles">${emo}</div>${this._emotionNow(a, feels)}`;
+  }
+
+  /**
+   * Under the tiles, while they carry one that has a power: the power, once
+   * per short rest — a button for whoever may use it (spent: ready after a
+   * short rest). Nothing otherwise.
+   */
+  _emotionNow(a, feels = TSLEmotions.of(a)) {
+    const esc = foundry.utils.escapeHTML;
+    const f = feels[0];
+    const d = f ? EMOTIONS[f.id] : null;
+    if (!d?.power) return "";
+    const can = TSLEmotions.canEdit(a);
+    return `<div class="tsl-emo-now" style="--c:${d.color}"><div class="tsl-emo-now-row">
+        <span class="tsl-emo-now-what"><i class="fas fa-bolt"></i> <b>${esc(d.power.label)}</b> — ${esc(d.power.text)} <small>${_t("once per short rest")}</small></span>
+        ${f.used ? `<span class="tsl-emo-now-spent">${_t("spent — ready after a short rest")}</span>`
+          : can ? `<button type="button" class="tsl-btn tsl-emo-power" data-emo-power="${f.id}">${_t("Use it")}</button>` : `<span class="tsl-emo-now-spent">${_t("ready")}</span>`}
+      </div></div>`;
   }
 
   /** The switch: an emotion on — the GM on anyone, a player on their own (theirs to undo, as long as they put it on). */
@@ -1001,7 +1019,7 @@ class SocialFencingApp extends _SocialAppBase {
       // Mine: what it gives and takes. Theirs: what it opens for whoever talks to them.
       const eff = compact ? "" : effects === "mine" ? `↑ ${d.edgeShort} · ↓ ${d.flawShort}`
         : effects === "theirs" ? _t("{approach} — advantage", { approach: APPROACHES[d.opens]?.label ?? "" }) : "";
-      const tip = `<b>${d.label}</b> — ${d.theme}${by ? ` (${_t("from {name}", { name: by })})` : ""}<br>${_t("Gives:")} ${d.edgeText}.<br>${_t("Takes:")} ${d.flawText}.<br>${_t("For others:")} ${d.opensText}.<br><i>${_t("Drives to:")} <b>${d.drive}</b> — ${d.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`;
+      const tip = `<b>${esc(d.label)}</b>${by ? ` (${_t("from {name}", { name: by })})` : ""} — ${TSLEmotions.describe(e.id)}`;
       return `<span class="tsl-emo" style="--c:${d.color}" data-tooltip="${esc(tip)}"><img src="${d.img}" alt=""> ${esc(d.label)}${eff
         ? ` <small class="tsl-emo-eff">${esc(eff)}</small>` : ""}${canClear
         ? `<button type="button" class="tsl-emo-x" data-emo-clear="${actor.id}" data-emo="${e.id}" aria-label="${esc(_t("Let it go"))}" data-tooltip="${esc(game.user.isGM ? _t("Let it go — acted out (Inspiration), calmed, or a mistake") : _t("Acted it out? The GM confirms — Inspiration"))}">×</button>` : ""}</span>`;
@@ -1164,7 +1182,7 @@ class SocialFencingApp extends _SocialAppBase {
           <button type="button" class="tsl-wit-btn ${pv.witnesses ? "" : "on"}" data-wit="0"
             data-tooltip="${esc(_t("Just you, them, and whoever helps. Nothing more rides on it."))}"><i class="fas fa-user-lock"></i> ${_t("In private")}</button>
           <button type="button" class="tsl-wit-btn ${pv.witnesses ? "on" : ""}" data-wit="1"
-            data-tooltip="${esc(_t("Before witnesses — a court, a crowd, their own people. A no shames you: you lose face — Insecure. And some natures bend before an audience while others harden: you'll see which in the result, or read it first."))}"><i class="fas fa-users"></i> ${_t("Before witnesses")}${aud}</button>
+            data-tooltip="${esc(_t("Before witnesses — a court, a crowd, their own people. A no shames you: you lose face — Ashamed. And some natures bend before an audience while others harden: you'll see which in the result, or read it first."))}"><i class="fas fa-users"></i> ${_t("Before witnesses")}${aud}</button>
         </div>`;
       // Someone else at the table backed you in this talk: +2, and only you roll.
       const others = this._scenePcs(src.id);
@@ -1456,7 +1474,7 @@ class SocialFencingApp extends _SocialAppBase {
         <h3>${_t("Who's watching?")}</h3>
         ${table(null, [
           [`<b><i class="fas fa-user-lock"></i> ${_t("In private")}</b>`, _t("Nothing more rides on it.")],
-          [`<b><i class="fas fa-users"></i> ${_t("Before witnesses")}</b>`, _t("A no shames you: Insecure. Some natures bend before an audience (+2), most harden (−2) — you'll see which in the result. The GM can make a whole scene public.")],
+          [`<b><i class="fas fa-users"></i> ${_t("Before witnesses")}</b>`, _t("A no shames you: Ashamed. Some natures bend before an audience (+2), most harden (−2) — you'll see which in the result. The GM can make a whole scene public.")],
         ], "tsl-cx-adds")}
         <h3>${_t("What adds to your roll")}</h3>
         ${table(null, [
@@ -1476,7 +1494,7 @@ class SocialFencingApp extends _SocialAppBase {
         ${table([_t("Result"), _t("When"), _t("What happens")], [
           { cls: "tsl-cx-r--strong", cells: [`<b>${_t("Strong")}</b>`, _t("5 over the DC, or a 20"), _t("It works, and it's worth a String on them. An Appeal's or an Argument's price still stands: pay it and keep the String — or put the String on it, and it's on your terms.")] },
           { cls: "tsl-cx-r--hit", cells: [`<b>${_t("Hit")}</b>`, _t("the DC or more"), _t("It works. An Appeal or an Argument says “yes, but” — their price: pay it, or walk away. A Demand has no price — they take a String on you instead.")] },
-          { cls: "tsl-cx-r--miss", cells: [`<b>${_t("Miss")}</b>`, _t("under the DC"), _t("No. Whether they'll hear it again is the GM's call. An all-in that misses, or a Provoke, leaves you their emotion; a no before witnesses — Insecure.")] },
+          { cls: "tsl-cx-r--miss", cells: [`<b>${_t("Miss")}</b>`, _t("under the DC"), _t("No. Whether they'll hear it again is the GM's call. An all-in that misses, or a Provoke, leaves you their emotion; a no before witnesses — Ashamed.")] },
           { cls: "tsl-cx-r--botch", cells: [`<b>${_t("Bad miss")}</b>`, _t("5 under, or a 1"), _t("As a miss — and their nature hits back: their emotion on you; they take a String on you (not on a read: there only confiding costs one).")] },
         ], "tsl-cx-res")}
         <p class="tsl-cx-small">${_t("After a miss you may burn your String on them for +{n}.", { n: STRING_SPEND_BONUS })}</p>
@@ -1538,19 +1556,20 @@ class SocialFencingApp extends _SocialAppBase {
       }
 
       case "emo": return `
-        ${lead(_t("An emotion is a character for a while — like a compulsion: it gives a <b>strength</b> and takes something, as advantage and disadvantage, and it <b>drives</b> you to one thing. Do it, and it goes (D&D Inspiration); or a long rest calms it. It comes rarely, and one at a time."))}
-        ${table([_t("Emotion"), _t("Gives — advantage"), _t("Takes — disadvantage"), _t("Drives to — until it's done")], EMOTION_ORDER.map(id => {
+        ${lead(_t("An emotion is a character for a while — like a compulsion: it gives a <b>strength</b> and takes something, and it <b>drives</b> you to one thing. Do it, and it goes (D&D Inspiration); or a long rest calms it. It comes rarely, and one at a time."))}
+        ${table([_t("Emotion"), _t("Gives"), _t("Takes"), _t("Drives to — until it's done")], EMOTION_ORDER.map(id => {
           const d = EMOTIONS[id];
-          return [`<span class="tsl-cx-emo" style="--c:${d.color}"><img src="${d.img}" alt=""> ${esc(d.label)}</span><small>${esc(d.theme)}</small>`, esc(d.edgeText), esc(d.flawText), `<b>${esc(d.drive)}</b><small>${esc(d.clear)}</small>`];
+          const power = d.power ? `<small><i class="fas fa-bolt"></i> ${_t("Once per short rest:")} <b>${esc(d.power.label)}</b> — ${esc(d.power.text)}</small>` : "";
+          return [`<span class="tsl-cx-emo" style="--c:${d.color}"><img src="${d.img}" alt=""> ${esc(d.label)}</span><small>${esc(d.theme)}</small>`, esc(d.edgeText) + power, esc(d.flawText), `<b>${esc(d.drive)}</b><small>${esc(d.clear)}</small>`];
         }), "tsl-cx-emos")}
         ${steps([
-          ["fa-bolt", _t("It comes rarely"), _t("Only at a big moment: a bad miss (5 under, or a 1) — the one you faced hits back with their nature's emotion; an all-in or a Provoke that misses; a no before witnesses (Insecure); a win against someone close (Guilty); an NPC's move you refuse. Or the GM marks it, when the words truly land. A plain miss leaves none.")],
-          ["fa-heart", _t("One at a time"), _t("A new emotion pushes out the one before. On the sheet it works by itself — in a talk and in a fight: a talk rolls a skill, and the skill carries it.")],
-          ["fa-door-open", _t("Others can play on it"), _t("Whoever comes at someone the way their emotion opens rolls with <b>advantage</b> — Pressure on Anger and Fear, Heart on Guilt and Insecurity, Reason on Hopelessness. Against their wall the two cancel out: a normal roll.")],
-          ["fa-masks-theater", _t("Do what it drives you to"), _t("Revenge, Escape, Atonement, Recognition, Oblivion — the last column. Do it in the scene; the GM says it's done: it goes, and you take <b>Inspiration</b>. A player can't just switch it off — click it, and the GM gets a card to confirm.")],
+          ["fa-bolt", _t("It comes rarely"), _t("Only at a big moment: a bad miss (5 under, or a 1) — the one you faced hits back with their nature's emotion; an all-in or a Provoke that misses; a no before witnesses (Ashamed); a win against someone close (Guilty); an NPC's move you refuse. Or the GM marks it, when the words truly land. A plain miss leaves none.")],
+          ["fa-heart", _t("One at a time"), _t("A new emotion pushes out the one before; the same one again simply stays. On the sheet it works by itself — in a talk and in a fight: a talk rolls a skill, and the skill carries it. Its power, if it has one, is a button under the tiles — once per short rest.")],
+          ["fa-door-open", _t("Others can play on it"), _t("Whoever comes at someone the way their emotion opens rolls with <b>advantage</b> — Pressure on Anger and Fear, Heart on Guilt and Shame, Reason on Grief. Against their wall the two cancel out: a normal roll.")],
+          ["fa-masks-theater", _t("Do what it drives you to"), _t("Outburst, Escape, Atonement, Support, Mourning — the last column. Do it in the scene; the GM says it's done: it goes, and you take <b>Inspiration</b>. Shame and Grief are done when someone close stands by you — a friend's comfort counts. A player can't just switch it off — click it, and the GM gets a card to confirm.")],
           ["fa-bed", _t("Or a long rest calms it"), _t("Not done, it goes by itself after a long rest — with no reward.")],
         ])}
-        ${where(_t("<b>Where:</b> the first tab of the Chronicle — every emotion as a tile, lit while it's on them, with what it gives, takes and drives to. The GM marks and lets go on anyone; a player puts one on their own character, and asks the GM to let one go. On the token, it shows as a status — the system lists it with its own."))}`;
+        ${where(_t("<b>Where:</b> the first tab of the Chronicle — every emotion as a tile, lit while it's on them, with what it gives, takes and drives to; its power, if it has one, under the tiles. The GM marks and lets go on anyone; a player puts one on their own character, and asks the GM to let one go. On the token, it shows as a status — the system lists it with its own."))}`;
 
       case "strings": return `
         ${lead(_t("A <b>String</b> is something you have on someone — a debt, a secret, a weakness seen. <b>One at a time each way</b>: you have something on them, or you don't."))}
@@ -1826,6 +1845,12 @@ class SocialFencingApp extends _SocialAppBase {
       else await this._toggleState("emo", id);
       this.render(false);
     });
+    // The emotion's power — once per short rest.
+    on("[data-emo-power]", "click", async (_e, n) => {
+      n.disabled = true;
+      await TSLEmotions.usePower(this._actor, n.dataset.emoPower);
+      this.render(false);
+    });
     if (!canEdit) return;
 
     // ── Profile ──
@@ -1989,7 +2014,8 @@ class SocialFencingApp extends _SocialAppBase {
       const buttons = {};
       if (gm) {
         buttons.act = { icon: '<i class="fas fa-masks-theater"></i>', label: pc ? _t("Acted it out — Inspiration") : _t("Acted it out"), callback: () => resolve("act") };
-        for (const fr of friends) buttons[`f${fr.id}`] = { label: _t("{friend} comforts them", { friend: fr.name }), callback: () => resolve(fr.id) };
+        // Shame and Grief drive to comfort: a friend's IS the drive done — Inspiration too.
+        for (const fr of friends) buttons[`f${fr.id}`] = { label: d.comfort && pc ? _t("{friend} comforts them — Inspiration", { friend: fr.name }) : _t("{friend} comforts them", { friend: fr.name }), callback: () => resolve(fr.id) };
         buttons.calm = { label: _t("It calmed down — no reward"), callback: () => resolve("calm") };
         buttons.mistake = { label: _t("Take it off — a mistake"), callback: () => resolve("mistake") };
       } else {

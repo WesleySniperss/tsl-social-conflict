@@ -200,10 +200,11 @@ async function tidyStringsAndLeanings() {
     try { cut += await TSLStringStore.trimToCap(actor); } catch (err) { console.warn(`TSL | String trim failed on ${actor.name}:`, err); }
     const fix = [];
     for (const e of (actor.effects ?? [])) {
-      // The badges moved to icons/badges/ (3.21: white glyphs, no colour): a status made before points anew.
-      const moved = typeof e.img === "string" && e.img.includes("tsl-social-conflict/icons/status/");
+      // The badges moved: icons/status/ (3.20) → icons/badges/ (3.21) → icons/glyphs/ (3.23: game-icons, plain
+      // white, as a5e draws its own). A new folder each time, so no cache serves an old picture: a status made before points anew.
+      const moved = typeof e.img === "string" && /tsl-social-conflict\/icons\/(status|badges)\//.test(e.img);
       if (!ours(e) && !moved) continue;
-      const patch = moved ? { img: e.img.replace("/icons/status/", "/icons/badges/") } : {};
+      const patch = moved ? { img: e.img.replace(/\/icons\/(status|badges)\//, "/icons/glyphs/") } : {};
       if (!ours(e)) { fix.push({ _id: e.id, ...patch }); continue; }
       if (ALWAYS !== undefined && e.showIcon !== ALWAYS) patch.showIcon = ALWAYS;
       if (kind && e.system?.effectType !== kind) patch["system.effectType"] = kind;

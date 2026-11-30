@@ -59,7 +59,7 @@ What they say:
 | **Miss** | a miss | No. Whether they'll hear the same thing again is the GM's call. An all-in that misses, or a Provoke, leaves you their nature's **emotion**. |
 | **Bad miss** | 5 under, or a 1 | As a miss — and they hit back their own way: you take their nature's **emotion**, and they take a String on you. If they believe a lie of yours, it comes out. |
 
-**In private, or before witnesses.** Before an ask or a gambit, say who is watching. Before witnesses a no shames you (you lose face: Insecure). For a whole court, the GM makes the scene public from the Social Scene's header, and every ask there starts before witnesses. And the room tips the roll: some natures bend before an audience (+2), most harden (−2). Like the key and the wall, that shows only in the result, or in a Read.
+**In private, or before witnesses.** Before an ask or a gambit, say who is watching. Before witnesses a no shames you (you lose face: Ashamed). For a whole court, the GM makes the scene public from the Social Scene's header, and every ask there starts before witnesses. And the room tips the roll: some natures bend before an audience (+2), most harden (−2). Like the key and the wall, that shows only in the result, or in a Read.
 
 After a miss you may burn your String on them for +5 (that roll then moves no Strings). Your roll adds:
 - the better of the maneuver's two skills;
@@ -73,30 +73,33 @@ After a miss you may burn your String on them for +5 (that roll then moves no St
 
 ## Emotions
 
-Five emotions, as in Thirsty Sword Lesbians. Anyone can carry one, a player character or an NPC — toward everyone, one at a time. An emotion is **a character for a while**, like a compulsion in Vampire: it gives a **strength** and takes something, as D&D's advantage and disadvantage — on the sheet by itself, in a talk and in a fight alike (a talk rolls a skill, and the skill carries it) — and it **drives** you to one thing. It shows as a status badge on the token (and, in Level Up, in the system's effects panel); the GM can also toggle it from the Token HUD.
+Five emotions: Anger, Fear, Guilt, Shame and Grief. Anyone can carry one, a player character or an NPC — toward everyone, one at a time. An emotion is **a character for a while**, like a compulsion in Vampire: it gives a **strength** and takes something — on the sheet by itself, in a talk and in a fight alike (a talk rolls a skill, and the skill carries it) — some give a **power** once per short rest, and each **drives** you to one thing. It shows as a status badge on the token (and, in Level Up, in the system's effects panel); the GM can also toggle it from the Token HUD.
 
-| Emotion | Gives — advantage | Takes — disadvantage | Drives to — until it's done |
+| Emotion | Gives | Takes | Drives to — until it's done |
 |---|---|---|---|
-| **Angry** — strength without sight | melee attacks, Intimidation | Insight, Dexterity saves | **Revenge**: hurt or humiliate the one who angered you, or break something of theirs |
-| **Frightened** — speed without strength | initiative, Dexterity saves | attack rolls, Intimidation | **Escape**: get somewhere safe, away from what scares you — or give in to it |
-| **Guilty** — sincerity without lies | Persuasion, Insight | Deception, initiative | **Atonement**: do something real for the one you wronged |
-| **Insecure** — vigilance without footing | Perception, Investigation | Performance, Wisdom saves | **Recognition**: make someone acknowledge, before others, what you're worth |
-| **Hopeless** — fearlessness without faith | can't be frightened (immune to the condition) | Persuasion, death saves | **Oblivion**: find easy relief — a drink, sleep, someone's arms — or give something up |
+| **Angry** — strength without sight | Intimidation with advantage; once per short rest, **Fury**: one attack with advantage | Insight, Perception with disadvantage | **Outburst**: smash or break something — or insult the one who angered you |
+| **Frightened** — eyes without nerve | Perception with advantage; Disengage as a bonus action | Wisdom saves with disadvantage, while what frightened you is in sight | **Escape**: get away from it, somewhere safe — or give in to it |
+| **Guilty** — sincerity without lies | Insight with advantage; once per short rest, **Take the blow**: as a reaction, take a hit meant for an ally within 5 ft | Deception with disadvantage | **Atonement**: do something real for the one you wronged |
+| **Ashamed** — unseen without footing | Stealth with advantage; once per short rest, **Vanish**: Hide as a bonus action | −1 to attack rolls and saving throws | **Support**: someone close stands by you, in word or deed |
+| **Grieving** — fearlessness without strength | can't be frightened (immune to the condition) | initiative, Persuasion with disadvantage | **Mourning**: let someone comfort you — or honour what you lost |
 
-**Others can play on it.** Whoever comes at someone the way their emotion opens rolls with **advantage** — Pressure on Anger and Fear, Heart on Guilt and Insecurity, Reason on Hopelessness. Against their wall the two cancel out: a normal roll. A Frightened Tyrant can be pressed; a Guilty Duelist can be asked from the heart.
+Fear's weakness follows sight: while whoever frightened you has a token on the same map, Wisdom saves go with disadvantage; once they're gone, it lifts. Anger's Fury goes on the sheet until your next attack roll. The other powers are a button and a chat card — the table plays them. A short rest readies them again.
+
+**Others can play on it.** Whoever comes at someone the way their emotion opens rolls with **advantage** — Pressure on Anger and Fear, Heart on Guilt and Shame, Reason on Grief. Against their wall the two cancel out: a normal roll. A Frightened Tyrant can be pressed; a Guilty Duelist can be asked from the heart.
 
 **It comes rarely** — only at a big moment:
 - **a bad miss** (5 under, or a 1): the one you faced hits back with their nature's emotion (the Tyrant frightens you, the Duelist makes you angry, the Martyr makes you guilty…); so does any **all-in** that misses, and a **Provoke**; a plain miss leaves none;
-- **a no before witnesses**: you lose face, and you're Insecure;
+- **a no before witnesses**: you lose face, and you're Ashamed;
 - **someone close, used**: winning something against the interests of a friend, family or a lover leaves you Guilty, whatever the way;
-- **a broken heart**: a Seduce that leaned on your bond and failed leaves you Hopeless;
+- **a broken heart**: a Seduce that leaned on your bond and failed leaves you Grieving;
 - **an NPC's move**, refused (below);
 - on an NPC: Blackmail leaves them Frightened; a lie brought out leaves them Angry;
 - **the talk itself**: when the words truly land, the GM marks it from the NPC's own Talk tab — no roll (marking it again takes it back).
 
 A new emotion pushes out the one before; the same one again simply stays.
 
-**How it goes.** Like a compulsion in Vampire, it goes when you **do what it drives you to** (the last column): the GM says it's done, it goes, and your character takes D&D **Inspiration**, the way the game rewards playing a flaw. A player can't just switch one off: click it, and the GM gets a card to confirm. A friend's comfort lets it go too, with no reward. Not done, it calms down by itself after a **long rest**, with no reward.
+
+**How it goes.** Like a compulsion in Vampire, it goes when you **do what it drives you to** (the last column): the GM says it's done, it goes, and your character takes D&D **Inspiration**, the way the game rewards playing a flaw. A player can't just switch one off: click it, and the GM gets a card to confirm. A friend's comfort lets it go too, with no reward — except Shame and Grief, which drive to exactly that: for them, comfort is the drive done, with Inspiration. Not done, it calms down by itself after a **long rest**, with no reward.
 
 ## Nine natures
 
@@ -169,14 +172,14 @@ Each NPC has three moves, and each costs the String they hold on that character.
 | Nature | In the talk | Beyond the scene |
 |---|---|---|
 | Tyrant | An order before witnesses | An example made: kneel by next session, or a friend pays |
-| Schemer | A hook: do the small favour (and they keep the String), or Insecure | I know all about you: a lie of yours comes out |
-| Duelist | A challenge: decline (Insecure), or accept and roll for the String | Cut you off: your next goal, at disadvantage |
+| Schemer | A hook: do the small favour (and they keep the String), or Ashamed | I know all about you: a lie of yours comes out |
+| Duelist | A challenge: decline (Ashamed), or accept and roll for the String | Cut you off: your next goal, at disadvantage |
 | Martyr | After everything I've done for you… | I can't do without you: come, or Guilt and a Rival |
-| Idol | The room is mine | The crowd turns: Insecure in their circle |
+| Idol | The room is mine | The crowd turns: Ashamed in their circle |
 | Caretaker | You'd be lost without me: any failed roll, rerolled — and you owe them again | Jealous care: a bond of yours cools |
 | Zealot | Your sin: penance, or Angry | The law demands: by next session, or Enemies |
-| Hermit | One question: answer truly, or Hopeless | Silence: every ask +4 DC until you bring a truth |
-| Broker | An old debt: pay, or Hopeless (and the debt stands) | A debt for sale: their String goes to someone else |
+| Hermit | One question: answer truly, or Grieving | Silence: every ask +4 DC until you bring a truth |
+| Broker | An old debt: pay, or Grieving (and the debt stands) | A debt for sale: their String goes to someone else |
 
 A move is a tell: the players see its name, and an NPC moves as who they really are. Inspired by Thirsty Sword Lesbians' GM moves for each playbook.
 
@@ -216,4 +219,4 @@ The text of this work is offered under a **CC BY-SA 4.0** license.
 
 *Thirsty Sword Lesbians™ is a trademark of April Kit Walsh.*
 
-The status badges (`icons/badges/`) are glyphs from **Font Awesome Free** 6.5.2 by Fonticons, Inc., licensed under **CC BY 4.0**, drawn white with a dark outline for this module (CC BY-SA 4.0) — each one is credited in `icons/badges/LICENSE.md`.
+The status badges (`icons/glyphs/`) are glyphs from **[game-icons.net](https://game-icons.net/)** by Lorc, Delapouite and Carl Olsen, licensed under **[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)**, drawn plain white for this module (CC BY-SA 4.0), the way Level Up draws its own conditions — each one is credited in `icons/glyphs/LICENSE.md`.

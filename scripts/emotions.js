@@ -3,32 +3,41 @@
  *
  * v3 — EMOTIONS (design: docs/v3-design.md §3).
  *
- * Five emotions, as in Thirsty Sword Lesbians: Angry, Frightened, Guilty,
- * Insecure, Hopeless. Anyone can carry one — a player character or an NPC —
- * as a real ActiveEffect with a token status icon, toward everyone. Since 3.21
- * an emotion is a CHARACTER FOR A WHILE, like a compulsion in Vampire (the
- * user, 2026-11-20: «це може працювати десь як компульсія в втм»), after «плюси
- * на емоції мені теж не подобаються» and «Це має бути важливим і рідкісним
- * чинником»:
+ * Five emotions: Angry, Frightened, Guilty, Ashamed, Grieving (since 3.23 —
+ * the user's own Anger and Fear, 2026-11-20: «гнів — розбити щось, зламати чи
+ * образити… переляк — перевага на персепшн, дізенгейдж за бонус…»; Shame for
+ * Insecurity, «невпевненість — приниження… необхідна якась підтримка»; Grief
+ * for Hopelessness). Anyone can carry one — a player character or an NPC — as
+ * a real ActiveEffect with a token status icon, toward everyone. An emotion is
+ * a CHARACTER FOR A WHILE, like a compulsion in Vampire (the user: «це може
+ * працювати десь як компульсія в втм»):
  *   • it gives a STRENGTH and takes something — D&D's advantage and
- *     disadvantage, on the sheet by itself (`edge` / `flaw`), in a talk and in
- *     a fight alike: a talk rolls a skill, and the skill carries it. No number;
- *   • it DRIVES to one thing, as a compulsion does (`drive`, `clear` — since
- *     3.22, the user: «деякі з цих ідей можемо просто перенести на емоції»):
- *     Revenge, Escape, Atonement, Recognition, Oblivion — done, it ends;
+ *     disadvantage on the sheet by itself (`edge` / `flaw`; Shame's −1 is the
+ *     user's own number), in a talk and in a fight alike: a talk rolls a
+ *     skill, and the skill carries it;
+ *   • some give a POWER once per short rest (`power`): Anger one attack with
+ *     advantage, Guilt a hit taken for an ally, Shame a Hide as a bonus action;
+ *   • it DRIVES to one thing, as a compulsion does (`drive`, `clear`):
+ *     Outburst, Escape, Atonement, Support, Mourning — done, it ends;
  *   • whoever plays on it rolls that way with advantage (`opens`;
  *     TSLTalk.relationFor) — against their wall it cancels out;
  *   • ONE at a time: a new one pushes the old out; the same one again stays
- *     as it is (no scars since 3.22 — the user: «шрами приберемо»);
+ *     as it is (a second stage, "taking hold", was built and dropped before
+ *     release — the user, 2026-11-30: «другий ступінь нам не потрібен мабуть»);
  *   • it goes when its drive is done — the GM says so, and the character takes
- *     D&D's Inspiration — or it calms down by itself after a long rest, with
- *     no reward. A player can't shed one: they ask the GM (a card).
+ *     D&D's Inspiration — or it calms down by itself after a long rest, with no
+ *     reward. A player can't shed one: they ask the GM.
+ *
+ * Fear's flaw counts only while what frightened them is in sight (`flawSight`):
+ * the active GM keeps a second, silent effect (`emotionPart`) while the one
+ * who frightened them has a token on the same map (TSLEmotions.refreshSight,
+ * from the bond refresh pass).
  *
  * Where they come from — rarely (the user's pick, 2026-11-20: «Провал і ва-банк»):
  *   • a bad miss (5 under the DC, or a 1): the one you faced hits back with
  *     their nature's emotion; any miss of an all-in or a Provoke too;
- *   • a no before witnesses (Insecure), a win against someone close (Guilty),
- *     a broken heart (Hopeless), an NPC's move refused;
+ *   • a no before witnesses (Ashamed), a win against someone close (Guilty),
+ *     a broken heart (Grieving), an NPC's move refused;
  *   • on an NPC: Blackmail (Frightened), a lie brought out (Angry);
  *   • the talk itself, when the words truly land: the GM marks it (mark).
  */
@@ -69,18 +78,22 @@ function tslSystemStatus() {
  */
 const TSL_STATUS_MARK = "tsl-social";
 /** Bumped when what an emotion puts on a sheet or says changes: older effects are written anew on the GM's load. */
-const EMOTION_FX_VERSION = 5;
+const EMOTION_FX_VERSION = 6;
 /** Our status icons: one badge each, drawn for the 20 px a token gives a status. */
-const TSL_ICONS = "modules/tsl-social-conflict/icons/badges";
+const TSL_ICONS = "modules/tsl-social-conflict/icons/glyphs";
 
 /**
  * The five emotions — each a strength without something:
  *   `edge` / `flaw` — what it gives and takes, as specs the sheet understands
  *     (`skill:<key>`, `save:<ability>`, `attack` or `attack:melee`, `init`,
  *     `death`, `immune:<condition>`): advantage on the edge, disadvantage on
- *     the flaw; `edgeText` / `flawText` say it, `edgeShort` / `flawShort` name it
- *     on a tile.
+ *     the flaw; `num:<attack|save>:<n>` is a plain number (Shame's −1);
+ *     `edgeText` / `flawText` say it, `edgeShort` / `flawShort` name it on a tile.
+ *   `flawSight` — the flaw counts only while the one who caused it is in sight.
+ *   `power` — once per short rest (`fx: "attack"`: one attack with advantage;
+ *     no fx — the table plays it).
  *   `opens` — the approach that plays on it in someone else: advantage, for anyone.
+ *   `comfort` — a friend's comfort IS its drive done (Shame, Grief): Inspiration.
  *   `drive` — what it pushes you to, as a compulsion does; `clear` — when it's
  *     done (the GM says so: it goes, with Inspiration).
  */
@@ -88,47 +101,53 @@ const EMOTIONS = {
   angry: {
     id: "angry", label: "Angry", img: `${TSL_ICONS}/emo-angry.svg`, color: "#e8553d",
     theme: "strength without sight",
-    edge: ["attack:melee", "skill:itm"], edgeText: "melee attacks and Intimidation with advantage",
-    flaw: ["skill:ins", "save:dex"],     flawText: "Insight and Dexterity saves with disadvantage — you're easy to fool, and you don't dodge",
-    edgeShort: "melee attacks, Intimidation", flawShort: "Insight, Dexterity saves",
+    edge: ["skill:itm"],               edgeText: "Intimidation with advantage",
+    flaw: ["skill:ins", "skill:prc"],  flawText: "Insight and Perception with disadvantage — you see only the one who angered you",
+    edgeShort: "Intimidation", flawShort: "Insight, Perception",
+    power: { label: "Fury", text: "one attack with advantage", fx: "attack" },
     opens: "pressure", opensText: "Pressure against them rolls with advantage — they bite at the bait",
-    drive: "Revenge", clear: "Hurt or humiliate the one who angered you — or break something of theirs.",
+    drive: "Outburst", clear: "Smash or break something — or insult the one who angered you.",
   },
   frightened: {
     id: "frightened", label: "Frightened", img: `${TSL_ICONS}/emo-frightened.svg`, color: "#9fb4c8",
-    theme: "speed without strength",
-    edge: ["init", "save:dex"],        edgeText: "initiative and Dexterity saves with advantage — nothing takes you by surprise",
-    flaw: ["attack", "skill:itm"],     flawText: "attack rolls and Intimidation with disadvantage — your hand shakes, your threats ring hollow",
-    edgeShort: "initiative, Dexterity saves", flawShort: "attacks, Intimidation",
+    theme: "eyes without nerve",
+    edge: ["skill:prc"],               edgeText: "Perception with advantage, and Disengage as a bonus action",
+    flaw: ["save:wis"],                flawText: "Wisdom saves with disadvantage while what frightened you is in sight",
+    flawSight: true,
+    edgeShort: "Perception, Disengage", flawShort: "Wisdom saves",
     opens: "pressure", opensText: "Pressure against them rolls with advantage — threats land",
-    drive: "Escape", clear: "Get somewhere safe, away from what scares you — or give in to it.",
+    drive: "Escape", clear: "Get away from what frightened you, somewhere safe — or give in to it.",
   },
   guilty: {
     id: "guilty", label: "Guilty", img: `${TSL_ICONS}/emo-guilty.svg`, color: "#c9a25b",
     theme: "sincerity without lies",
-    edge: ["skill:per", "skill:ins"],  edgeText: "Persuasion and Insight with advantage — you hear others' pain, and they believe you",
-    flaw: ["skill:dec", "init"],       flawText: "Deception and initiative with disadvantage — the lie sticks in your throat, and you hesitate",
-    edgeShort: "Persuasion, Insight", flawShort: "Deception, initiative",
+    edge: ["skill:ins"],               edgeText: "Insight with advantage — you hear others' pain",
+    flaw: ["skill:dec"],               flawText: "Deception with disadvantage — the lie sticks in your throat",
+    edgeShort: "Insight", flawShort: "Deception",
+    power: { label: "Take the blow", text: "as a reaction, take a hit meant for an ally within 5 ft" },
     opens: "heart", opensText: "Heart against them rolls with advantage — they want to make amends",
     drive: "Atonement", clear: "Do something real for the one you wronged: confess, repay, protect them.",
   },
   insecure: {
-    id: "insecure", label: "Insecure", img: `${TSL_ICONS}/emo-insecure.svg`, color: "#b58fd6",
-    theme: "vigilance without footing",
-    edge: ["skill:prc", "skill:inv"],  edgeText: "Perception and Investigation with advantage — you check everything twice and catch every glance",
-    flaw: ["skill:prf", "save:wis"],   flawText: "Performance and Wisdom saves with disadvantage — the stage scares you, and you're easy to shake",
-    edgeShort: "Perception, Investigation", flawShort: "Performance, Wisdom saves",
+    id: "insecure", label: "Ashamed", img: `${TSL_ICONS}/emo-insecure.svg`, color: "#b58fd6",
+    theme: "unseen without footing",
+    edge: ["skill:ste"],               edgeText: "Stealth with advantage — you want to vanish, and you do",
+    flaw: ["num:attack:-1", "num:save:-1"], flawText: "−1 to attack rolls and saving throws — you doubt your every move",
+    edgeShort: "Stealth", flawShort: "attacks −1, saves −1",
+    power: { label: "Vanish", text: "Hide as a bonus action" },
     opens: "heart", opensText: "Heart against them rolls with advantage — they crave approval",
-    drive: "Recognition", clear: "Make someone acknowledge, before others, what you're worth.",
+    comfort: true,
+    drive: "Support", clear: "Someone close stands by you — in word or deed.",
   },
   hopeless: {
-    id: "hopeless", label: "Hopeless", img: `${TSL_ICONS}/emo-hopeless.svg`, color: "#7d8a99",
-    theme: "fearlessness without faith",
-    edge: ["immune:frightened"],       edgeText: "nothing can frighten you — immune to the Frightened condition",
-    flaw: ["skill:per", "death"],      flawText: "Persuasion and death saving throws with disadvantage — no faith in your words, no will to live",
-    edgeShort: "can't be frightened", flawShort: "Persuasion, death saves",
+    id: "hopeless", label: "Grieving", img: `${TSL_ICONS}/emo-hopeless.svg`, color: "#7d8a99",
+    theme: "fearlessness without strength",
+    edge: ["immune:frightened"],       edgeText: "nothing can frighten you — the worst has happened; immune to the Frightened condition",
+    flaw: ["init", "skill:per"],       flawText: "initiative and Persuasion with disadvantage — no strength left, no faith in your words",
+    edgeShort: "can't be frightened", flawShort: "initiative, Persuasion",
     opens: "reason", opensText: "Reason against them rolls with advantage — they'll take any way out",
-    drive: "Oblivion", clear: "Find easy relief — a drink, sleep, someone's arms — or give something up.",
+    comfort: true,
+    drive: "Mourning", clear: "Let someone comfort you — or honour what you lost.",
   },
 };
 const EMOTION_ORDER = ["angry", "frightened", "guilty", "insecure", "hopeless"];
@@ -172,22 +191,66 @@ class TSLEmotions {
     return [];
   }
 
-  /** An emotion's strength and weakness as Active Effect changes. */
-  static sheetChanges(id) {
-    const e = EMOTIONS[id];
-    if (!e || !globalThis.game?.system) return [];
-    try { return [...e.edge.flatMap(s => TSLEmotions.modeChanges(s, 1)), ...e.flaw.flatMap(s => TSLEmotions.modeChanges(s, -1))]; }
-    catch { return []; }
+  /** Specs as changes: advantage (+1) or disadvantage (−1) — and `num:` specs as plain numbers (through the bond aura's writer). */
+  static specChanges(specs, mode, label) {
+    const tally = {};
+    const out = [];
+    for (const s of specs) {
+      if (s.startsWith("num:")) { const [, k, v] = s.split(":"); tally[k] = (tally[k] ?? 0) + Number(v); }
+      else out.push(...TSLEmotions.modeChanges(s, mode));
+    }
+    if (Object.keys(tally).length && typeof TSLBondAuras !== "undefined") out.push(...TSLBondAuras.changes(tally, label));
+    return out;
   }
 
-  /** Everything an emotion is, as Active Effect data (ours, and the Token HUD's toggle: the same effect). */
-  static effectData(id, { by = null } = {}) {
+  /**
+   * An emotion's strength and weakness as Active Effect changes. `sight`:
+   * false leaves out a flaw that counts only while its cause is in sight (a
+   * second effect carries it then — `partData`).
+   */
+  static sheetChanges(id, { sight = true } = {}) {
     const e = EMOTIONS[id];
+    if (!e || !globalThis.game?.system) return [];
+    try {
+      const flaw = e.flawSight && !sight ? [] : e.flaw;
+      return [...TSLEmotions.specChanges(e.edge, 1, e.label), ...TSLEmotions.specChanges(flaw, -1, e.label)];
+    } catch { return []; }
+  }
+
+  /** Whose words caused it — a real other actor, so "in sight" means something (null, or themselves: no one to watch for). */
+  static _source(by, on) { return by && by !== on ? by : null; }
+
+  /** What it says, on the effect and in a tooltip. */
+  static describe(id) {
+    const e = EMOTIONS[id];
+    const power = e.power ? `<br>${_t("Once per short rest:")} <b>${e.power.label}</b> — ${e.power.text}.` : "";
+    return `<b>${e.theme}</b><br>${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.${power}<br>${_t("For others:")} ${e.opensText}.<br><i>${_t("Drives to:")} <b>${e.drive}</b> — ${e.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`;
+  }
+
+  /**
+   * Everything an emotion is, as Active Effect data (ours, and the Token HUD's
+   * toggle: the same effect). `on` — the actor it goes on (a source other than
+   * them makes Fear's flaw wait for sight); `used` — kept on a rewrite.
+   */
+  static effectData(id, { by = null, on = null, used = false } = {}) {
+    const e = EMOTIONS[id];
+    const sourced = !!TSLEmotions._source(by, on);
     return {
       name: e.label, img: e.img, statuses: [TSLEmotions.statusId(id)], ...tslShowIcon(),
-      description: `<b>${e.theme}</b><br>${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.<br>${_t("For others:")} ${e.opensText}.<br><i>${_t("Drives to:")} <b>${e.drive}</b> — ${e.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`,
-      changes: TSLEmotions.sheetChanges(id),
-      flags: { [EMOTION_SCOPE]: { emotion: { id, by, fx: EMOTION_FX_VERSION } } },
+      description: TSLEmotions.describe(id),
+      changes: TSLEmotions.sheetChanges(id, { sight: !sourced }),
+      flags: { [EMOTION_SCOPE]: { emotion: { id, by, used: !!used, fx: EMOTION_FX_VERSION } } },
+    };
+  }
+
+  /** The flaw that waits for sight, as its own silent effect — no status, nothing on the token. */
+  static partData(id) {
+    const e = EMOTIONS[id];
+    return {
+      name: _t("{emotion}: what frightened you is in sight", { emotion: e.label }), img: e.img, ...tslShowIcon(false),
+      description: `${_t("Takes:")} ${e.flawText}.`,
+      changes: TSLEmotions.specChanges(e.flaw, -1, e.label),
+      flags: { [EMOTION_SCOPE]: { emotionPart: { id, fx: EMOTION_FX_VERSION } } },
     };
   }
 
@@ -209,8 +272,9 @@ class TSLEmotions {
   /**
    * Bring an actor's emotions up to date (the active GM, on load): ones made
    * before are written anew, with what they give, take and drive to now — one
-   * at a time (of several, the newest stays). The scars of 3.18–3.21 go: there
-   * are none since 3.22. Returns how many were rewritten or dropped.
+   * at a time (of several, the newest stays), keeping who caused it and
+   * whether its power is spent. The scars of 3.18–3.21 go. Returns how many
+   * were rewritten or dropped.
    */
   static async sync(actor) {
     const old = [], fresh = [];
@@ -220,16 +284,19 @@ class TSLEmotions {
       const f = fx.flags[EMOTION_SCOPE].emotion;
       if (fx !== keep) { old.push(fx.id); continue; }
       if (f.fx === EMOTION_FX_VERSION) continue;
-      old.push(fx.id); fresh.push(TSLEmotions.effectData(f.id, { by: f.by ?? null }));
+      old.push(fx.id); fresh.push(TSLEmotions.effectData(f.id, { by: f.by ?? null, on: actor.id, used: !!f.used }));
     }
-    for (const fx of actor?.effects ?? []) if (fx.flags?.[EMOTION_SCOPE]?.scar) old.push(fx.id);
+    for (const fx of actor?.effects ?? []) {
+      const f = fx.flags?.[EMOTION_SCOPE];
+      if (f?.scar || (f?.emotionPart && f.emotionPart.fx !== EMOTION_FX_VERSION)) old.push(fx.id);
+    }
     if (!old.length) return 0;
     await actor.deleteEmbeddedDocuments("ActiveEffect", old);
     if (fresh.length) await actor.createEmbeddedDocuments("ActiveEffect", fresh);
     return old.length;
   }
 
-  /** What they feel — [{ id, by, effectId }], from their ActiveEffects (ours or a HUD toggle). */
+  /** What they feel — [{ id, by, effectId, used }], from their ActiveEffects (ours or a HUD toggle). */
   static of(actor) {
     const out = [];
     for (const fx of actor?.effects ?? []) {
@@ -239,17 +306,21 @@ class TSLEmotions {
         const st = [...(fx.statuses ?? [])].find(s => typeof s === "string" && s.startsWith("tsl-emo-"));
         id = st ? st.slice(8) : null;
       }
-      if (EMOTIONS[id] && !out.some(o => o.id === id)) out.push({ id, by: flag?.by ?? null, effectId: fx.id });
+      if (EMOTIONS[id] && !out.some(o => o.id === id)) out.push({ id, by: flag?.by ?? null, effectId: fx.id, used: !!flag?.used });
     }
     return out;
   }
 
+  /** One of their effects by id (a Collection in Foundry, a list elsewhere). */
+  static _fx(actor, id) { return actor?.effects?.get?.(id) ?? [...(actor?.effects ?? [])].find(e => e.id === id) ?? null; }
+
   static has(actor, id) { return TSLEmotions.of(actor).some(e => e.id === id); }
 
-  /** Every effect that IS this emotion — ours or a HUD toggle; two can exist if two rolls landed at once. */
+  /** Every effect that IS this emotion — ours, a HUD toggle, or its silent part; two can exist if two rolls landed at once. */
   static _effectIds(actor, id) {
     const sid = TSLEmotions.statusId(id);
     return (actor?.effects ?? []).filter(fx => fx.flags?.[EMOTION_SCOPE]?.emotion?.id === id
+      || fx.flags?.[EMOTION_SCOPE]?.emotionPart?.id === id
       || (!fx.flags?.[EMOTION_SCOPE]?.emotion && [...(fx.statuses ?? [])].includes(sid))).map(fx => fx.id);
   }
 
@@ -275,12 +346,12 @@ class TSLEmotions {
   static async add(actor, id, { by = null } = {}) {
     const e = EMOTIONS[id];
     if (!actor || !e) return null;
-    if (TSLEmotions.has(actor, id)) return { id, added: false, replaced: null };
-    const before = TSLEmotions.of(actor).map(x => x.id);
-    const drop = before.flatMap(x => TSLEmotions._effectIds(actor, x));
+    const feels = TSLEmotions.of(actor);
+    if (feels.some(x => x.id === id)) return { id, added: false, replaced: null };
+    const drop = feels.flatMap(x => TSLEmotions._effectIds(actor, x.id));
     if (drop.length) await actor.deleteEmbeddedDocuments("ActiveEffect", drop);
-    await actor.createEmbeddedDocuments("ActiveEffect", [TSLEmotions.effectData(id, { by })]);
-    return { id, added: true, replaced: before[0] ?? null };
+    await actor.createEmbeddedDocuments("ActiveEffect", [TSLEmotions.effectData(id, { by, on: actor.id })]);
+    return { id, added: true, replaced: feels[0]?.id ?? null };
   }
 
   /** What it does, in one line for a card: "{theme}: {edge}; {flaw}." */
@@ -289,7 +360,7 @@ class TSLEmotions {
     return e ? `${e.theme}: ${e.edgeText}; ${e.flawText}.` : "";
   }
 
-  /** What it drives you to, and when it's done: "Revenge — hurt or humiliate…". */
+  /** What it drives you to, and when it's done: "Outburst — smash or break something…". */
   static driveLine(id) {
     const e = EMOTIONS[id];
     return e ? `${e.drive} — ${e.clear}` : "";
@@ -298,9 +369,10 @@ class TSLEmotions {
   /**
    * Let it go. `how` — "act" (acted out in the scene: the GM's word) or a
    * friend's actor id (their comfort). Acting it out is the point of carrying
-   * one: a character who does what the emotion pushes them to — lash out, back
-   * down, make amends — takes D&D's Inspiration, as the game rewards playing a
-   * flaw. A friend's comfort lets it go with no reward. Posts one line.
+   * one: a character who does what the emotion pushes them to — lash out, run,
+   * make amends — takes D&D's Inspiration, as the game rewards playing a
+   * flaw. A friend's comfort lets it go with no reward — unless comfort is
+   * what it drove to (Shame, Grief): then it IS done. Posts one line.
    * `{ inspired }` says whether it gave one. The GM's client.
    */
   static async clear(actor, id, how = "act") {
@@ -309,7 +381,8 @@ class TSLEmotions {
     await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
     const esc = foundry.utils.escapeHTML;
     const friend = how !== "act" ? game.actors.get(how) : null;
-    const inspired = !friend && SocialArchetypeManager.isPC(actor) && typeof TSLAbilities !== "undefined"
+    const done = !friend || EMOTIONS[id].comfort;
+    const inspired = done && SocialArchetypeManager.isPC(actor) && typeof TSLAbilities !== "undefined"
       ? await TSLAbilities.inspire(actor) : "";
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
@@ -346,6 +419,42 @@ class TSLEmotions {
       </div>`,
     });
     return feels.length;
+  }
+
+  /** Any rest, short or long: an emotion's power is ready again. The client that took the rest. */
+  static async restReady(actor) {
+    const ups = TSLEmotions.of(actor).filter(e => e.used && TSLEmotions._fx(actor, e.effectId)?.flags?.[EMOTION_SCOPE]?.emotion)
+      .map(e => ({ _id: e.effectId, [`flags.${EMOTION_SCOPE}.emotion.used`]: false }));
+    if (ups.length) await actor.updateEmbeddedDocuments("ActiveEffect", ups);
+    return ups.length;
+  }
+
+  /**
+   * Use the emotion's power — once per short rest (the character's owner, or
+   * the GM). Anger's goes on the sheet: advantage on the next attack roll,
+   * gone once it's rolled. The others the table plays: a card says what it is.
+   */
+  static async usePower(actor, id) {
+    const e = EMOTIONS[id];
+    const f = TSLEmotions.of(actor).find(x => x.id === id);
+    if (!e?.power || !f || f.used || !TSLEmotions.canEdit(actor)) return false;
+    const fx = TSLEmotions._fx(actor, f.effectId);
+    if (fx?.flags?.[EMOTION_SCOPE]?.emotion) await actor.updateEmbeddedDocuments("ActiveEffect", [{ _id: fx.id, [`flags.${EMOTION_SCOPE}.emotion.used`]: true }]);
+    else if (fx) {   // a HUD toggle: made ours, spent
+      await actor.deleteEmbeddedDocuments("ActiveEffect", [fx.id]);
+      await actor.createEmbeddedDocuments("ActiveEffect", [TSLEmotions.effectData(id, { on: actor.id, used: true })]);
+    }
+    if (e.power.fx === "attack" && typeof TSLBondMoments !== "undefined")
+      await TSLBondMoments.apply(actor, { name: e.power.label, gifts: { attack: true } });
+    const esc = foundry.utils.escapeHTML;
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<div class="tsl-x-card tsl-x--success tsl-x-card--slim">
+        <div class="tsl-x-head"><img class="tsl-emo-ico" src="${e.img}" alt=""><span class="tsl-x-title">${_t("{who}: {power}", { who: esc(actor.name), power: esc(e.power.label) })}</span></div>
+        <div class="tsl-x-who">${_t("{emotion} — {text}.", { emotion: esc(e.label), text: esc(e.power.text) })} ${_t("Ready again after a short rest.")}</div>
+      </div>`,
+    });
+    return true;
   }
 
   /**
@@ -446,7 +555,7 @@ class TSLEmotions {
    * The emotion on `tgt` that opens this way of talking for `src` (its id), or
    * null: that way rolls with advantage while they carry it — and against
    * their wall it cancels out, a normal roll (TSLTalk.relationFor). Fear lets
-   * a threat through, guilt a plea, hopelessness an argument — whoever talks.
+   * a threat through, guilt a plea, grief an argument — whoever talks.
    */
   static opening(src, tgt, approach) {
     if (!approach || !tgt) return null;
@@ -455,5 +564,27 @@ class TSLEmotions {
       return e.id;
     }
     return null;
+  }
+
+  /**
+   * Fear's flaw while its cause is in sight (the active GM, from the bond
+   * refresh pass): whoever is frightened by someone with a token on this map
+   * — both of them on it, neither hidden — carries the silent part; anyone
+   * else doesn't. `tokens`: the tokens on this map nobody hid.
+   */
+  static async refreshSight(tokens) {
+    const here = new Set(tokens.map(t => t.actor?.id).filter(Boolean));
+    for (const a of game.actors?.contents ?? [...(game.actors ?? [])]) {
+      const parts = (a.effects?.contents ?? [...(a.effects ?? [])]).filter(fx => fx.flags?.[EMOTION_SCOPE]?.emotionPart);
+      const f = TSLEmotions.of(a).find(e => EMOTIONS[e.id].flawSight && TSLEmotions._source(e.by, a.id));
+      const want = f && here.has(a.id) && here.has(f.by) ? f.id : null;
+      if (!want && !parts.length) continue;
+      const keep = want ? parts.find(fx => fx.flags[EMOTION_SCOPE].emotionPart.id === want) : null;
+      const drop = parts.filter(fx => fx !== keep).map(fx => fx.id);
+      try {
+        if (drop.length) await TSLBondAuras._drop(a, drop);
+        if (want && !keep) await a.createEmbeddedDocuments("ActiveEffect", [TSLEmotions.partData(want)]);
+      } catch (err) { console.error(`TSL | Fear in sight failed on ${a.name}:`, err); }
+    }
   }
 }

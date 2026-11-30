@@ -32,7 +32,7 @@ const TRIAD_MOVES = {
   power:     { id: "strike-back", triad: "power", on: "any", name: "Strike back",
     text: "After the dice, they spend the String: −5 to the roll. Your own +5, turned against you." },
   attention: { id: "feel-it", triad: "attention", on: "hit", name: "You'll feel it",
-    text: "You get what you asked for — and carry their emotion for it (the Martyr and the Caretaker: Guilty; the Idol: Insecure)." },
+    text: "You get what you asked for — and carry their emotion for it (the Martyr and the Caretaker: Guilty; the Idol: Ashamed)." },
   order:     { id: "my-terms", triad: "order", on: "hit", name: "On my terms",
     text: "You get it — and pay their price, whatever the grade, even after a Demand or Blackmail." },
 };
@@ -71,7 +71,7 @@ const NPC_ABILITIES = {
       text: "A small favour, nothing much — carry a message, keep quiet, look the other way.",
       outcomes: [
         { id: "yes", by: "pc", label: "Do it", result: "{pc} does it — and takes Inspiration. The String stays with them: now there's more to hold over {pc}.", fx: ["inspire", "keep"] },
-        { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Insecure — what do they know?", fx: [{ emotion: "insecure" }] },
+        { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Ashamed — what do they know?", fx: [{ emotion: "insecure" }] },
       ] },
     { id: "secret", when: "beyond", name: "I know all about you",
       text: "Your secret reaches whoever it hurts most: a lie you told comes out, or something you hide.",
@@ -84,9 +84,9 @@ const NPC_ABILITIES = {
     { id: "challenge", when: "talk", name: "A challenge",
       text: "A public challenge — blades, a game, words. Accept it, or admit you're the lesser. If you accept, the GM calls the roll.",
       outcomes: [
-        { id: "decline", by: "pc", label: "Decline", result: "{pc} declines: Insecure — everyone saw.", fx: [{ emotion: "insecure" }] },
+        { id: "decline", by: "pc", label: "Decline", result: "{pc} declines: Ashamed — everyone saw.", fx: [{ emotion: "insecure" }] },
         { id: "won", by: "gm", label: "Accepted — and won", result: "{pc} accepts and wins: their String burns, and {pc} takes one on them.", fx: ["flip"] },
-        { id: "lost", by: "gm", label: "Accepted — and lost", result: "{pc} accepts and loses: Insecure — and the String stays with them.", fx: [{ emotion: "insecure" }, "keep"] },
+        { id: "lost", by: "gm", label: "Accepted — and lost", result: "{pc} accepts and loses: Ashamed — and the String stays with them.", fx: [{ emotion: "insecure" }, "keep"] },
       ] },
     { id: "cut-off", when: "beyond", name: "Cut you off",
       text: "They go after the same thing you do: whatever you go for next — a person, a post, a prize — they get there first, and your first roll for it is at disadvantage.",
@@ -113,12 +113,12 @@ const NPC_ABILITIES = {
       text: "They take the room and expect you to play along — their story, their credit, in front of everyone.",
       outcomes: [
         { id: "yes", by: "pc", label: "Play along", result: "{pc} plays along — and takes Inspiration.", fx: ["inspire"] },
-        { id: "no", by: "pc", label: "Refuse", result: "{pc} won't: Insecure — they make a fool of {pc} in front of everyone.", fx: [{ emotion: "insecure" }] },
+        { id: "no", by: "pc", label: "Refuse", result: "{pc} won't: Ashamed — they make a fool of {pc} in front of everyone.", fx: [{ emotion: "insecure" }] },
       ] },
     { id: "crowd", when: "beyond", name: "The crowd turns",
-      text: "Their version gets around first: you walk into their circle Insecure.",
+      text: "Their version gets around first: you walk into their circle Ashamed.",
       outcomes: [
-        { id: "ok", by: "pc", label: "So be it", result: "{pc} is Insecure — the room has heard their version.", fx: [{ emotion: "insecure" }] },
+        { id: "ok", by: "pc", label: "So be it", result: "{pc} is Ashamed — the room has heard their version.", fx: [{ emotion: "insecure" }] },
       ] },
   ],
   caretaker: [
@@ -153,7 +153,7 @@ const NPC_ABILITIES = {
       text: "Silence — then one precise question, straight into what hurts. Answer it the way your character would have to.",
       outcomes: [
         { id: "yes", by: "pc", label: "Answer truly", result: "{pc} answers truly — and takes Inspiration.", fx: ["inspire"] },
-        { id: "no", by: "pc", label: "Evade", result: "{pc} evades: Hopeless.", fx: [{ emotion: "hopeless" }] },
+        { id: "no", by: "pc", label: "Evade", result: "{pc} evades: Grieving — the old loss stays unspoken.", fx: [{ emotion: "hopeless" }] },
       ] },
     { id: "silence", when: "beyond", name: "Silence",
       text: "They shut you out. Until you bring them a truth about yourself, every ask of yours counts as one against their interests (+4 DC).",
@@ -166,7 +166,7 @@ const NPC_ABILITIES = {
       text: "They put an old debt on the table: pay it now — with something of real value.",
       outcomes: [
         { id: "yes", by: "pc", label: "Pay", result: "{pc} pays — and takes Inspiration. The debt is settled.", fx: ["inspire"] },
-        { id: "no", by: "pc", label: "Don't pay", result: "{pc} doesn't pay: Hopeless — and the debt stands: the String stays with them.", fx: [{ emotion: "hopeless" }, "keep"] },
+        { id: "no", by: "pc", label: "Don't pay", result: "{pc} doesn't pay: Grieving — something is lost, and the debt stands: the String stays with them.", fx: [{ emotion: "hopeless" }, "keep"] },
       ] },
     { id: "sold", when: "beyond", name: "A debt for sale",
       text: "They sell your debt: their String on you goes to someone else, who uses it their own way.",

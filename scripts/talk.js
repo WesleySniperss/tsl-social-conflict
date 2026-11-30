@@ -163,8 +163,8 @@ const TECHNIQUES = {
   seduce:    { approach: "heart",    job: "gambit", label: "Seduce",    skills: ["per", "prf"], needs: "desire",
     line: "their Desire, or what's between you",
     win: "they do it for you — and you let them close: a String on you",
-    miss: "they turn it down — their emotion, and a String on you; if you leaned on a bond of ●● or more, heartbreak instead: Hopeless",
-    rule: "Their Desire, once the party knows it, adds +2. Hit: they do it for you, no price — and closeness cuts both ways: they take a String on you. Miss: they've seen your heart — a String on you, and their emotion; if you leaned on a bond of ●● or more, heartbreak instead — you're Hopeless." },
+    miss: "they turn it down — their emotion, and a String on you; if you leaned on a bond of ●● or more, heartbreak instead: Grieving",
+    rule: "Their Desire, once the party knows it, adds +2. Hit: they do it for you, no price — and closeness cuts both ways: they take a String on you. Miss: they've seen your heart — a String on you, and their emotion; if you leaned on a bond of ●● or more, heartbreak instead — you're Grieving." },
   deceive:   { approach: null, anyWay: true, job: "gambit", label: "Deceive", skills: ["dec", "prf"], icon: "fa-mask", color: "#a9b4c0",
     line: "a lie that works — until it doesn't",
     win: "they believe it and act on it — no price, and no String either; the lie stays on record until it comes out",
@@ -969,8 +969,7 @@ class TSLTalk {
     // What the speaker carried into it: their emotion's strength or weakness on this skill.
     { const skill = SKILL_LABELS[p.skill] ?? p.skill;
       if ((p.emoAdv ?? []).length) note(_t("{icon} {who} carries it in: {skill} with advantage ({from}).", { icon: `<i class="fas fa-arrow-up"></i>`, who: esc(src.name), skill, from: esc(p.emoAdv.join(", ")) }), "good");
-      if ((p.emoDis ?? []).length) note(_t("{icon} {who} carries it in: {skill} with disadvantage ({from}).", { icon: `<i class="fas fa-arrow-down"></i>`, who: esc(src.name), skill, from: esc(p.emoDis.join(", ")) }), "bad");
-      if (p.cancel && !(wallDown && known.wall)) note(_t("Advantage and disadvantage cancel out — a normal roll."), ""); }
+      if ((p.emoDis ?? []).length) note(_t("{icon} {who} carries it in: {skill} with disadvantage ({from}).", { icon: `<i class="fas fa-arrow-down"></i>`, who: esc(src.name), skill, from: esc(p.emoDis.join(", ")) }), "bad");      if (p.cancel && !(wallDown && known.wall)) note(_t("Advantage and disadvantage cancel out — a normal roll."), ""); }
     // And so did the room.
     if (witnesses && arch) {
       if (!known.audience) knownPatch.audience = true;

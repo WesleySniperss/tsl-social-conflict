@@ -1304,6 +1304,15 @@ span.tsl-viz-public { font-size: 11px; padding: 2px 8px; border-radius: 10px; bo
 .tsl-fencing .tsl-tile:disabled { cursor: default; }
 .tsl-state .tsl-tiles { margin-top: 2px; }
 
+/* 3.23 — under the tiles: the emotion's power, once per short rest */
+.tsl-emo-now { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.tsl-emo-now-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-left: 2px solid color-mix(in srgb, var(--c) 75%, transparent); background: rgba(0, 0, 0, 0.18); border-radius: 0 6px 6px 0; font-size: 12.5px; line-height: 1.35; }
+.tsl-emo-now-what { flex: 1 1 auto; min-width: 0; color: var(--tsl-soft); }
+.tsl-emo-now-what b { color: var(--tsl-text); }
+.tsl-emo-now-what small { color: var(--tsl-dim); margin-left: 4px; white-space: nowrap; }
+.tsl-emo-now-spent { flex: 0 0 auto; color: var(--tsl-dim); font-style: italic; font-size: 12px; white-space: nowrap; }
+.tsl-fencing .tsl-btn.tsl-emo-power { flex: 0 0 auto; width: auto; padding: 2px 12px; margin: 0; white-space: nowrap; }
+
 /* An emotion's advantage on the card: never the key's colour — that would give the key away. */
 .chat-message .tsl-x-card .tsl-x-tag--open { color: #f0d79a; border: 1px solid rgba(224, 180, 94, 0.55); background: rgba(224, 180, 94, 0.12); }
 .chat-message .tsl-x-card .tsl-x-die--open { border-color: rgba(224, 180, 94, 0.75); box-shadow: 0 0 5px rgba(224, 180, 94, 0.4); }

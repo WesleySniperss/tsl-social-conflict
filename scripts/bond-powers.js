@@ -308,6 +308,8 @@ class TSLBondAuras {
       try { await TSLBondAuras._apply(actor, want); }
       catch (err) { console.error(`TSL | Bond statuses failed on ${actor.name}:`, err); }
     }
+    // Fear's flaw counts while what frightened them is on this map with them.
+    if (typeof TSLEmotions !== "undefined") await TSLEmotions.refreshSight(tokens);
   }
 
   /** Create, update or remove the bond statuses — writing only what changed (tokens move a lot). */
@@ -324,7 +326,8 @@ class TSLBondAuras {
       const data = TSLBondAuras.statusData(actor, w);
       const e = have.get(w.partner.id);
       have.delete(w.partner.id);
-      if (e && e.flags?.[SC]?.bondStatus?.sig === data.flags[SC].bondStatus.sig) continue;   // as it was: nothing to write
+      // As it was — the same share and the same picture (an older badge folder is written anew): nothing to write.
+      if (e && e.flags?.[SC]?.bondStatus?.sig === data.flags[SC].bondStatus.sig && e.img === data.img) continue;
       // Changed (the dots, a name, the share of the aura): written anew — a fresh effect takes
       // the same shape on v13 and v14, where an update of the old `changes` may not.
       if (e) drop.push(e.id);
@@ -333,6 +336,11 @@ class TSLBondAuras {
     drop.push(...[...have.values()].map(e => e.id));
     if (drop.length) await TSLBondAuras._drop(actor, drop);
     if (create.length) await actor.createEmbeddedDocuments("ActiveEffect", create);
+  }
+
+  /** An emotion's effect — ours, or the Token HUD's toggle of one. */
+  static _isEmotion(effect) {
+    return !!effect?.flags?.[BOND_POWER_SCOPE]?.emotion || [...(effect?.statuses ?? [])].some(s => typeof s === "string" && s.startsWith("tsl-emo-"));
   }
 
   /** Wire the recompute to everything that changes who stands where, who's hidden, or what binds them. */
@@ -348,7 +356,9 @@ class TSLBondAuras {
       if ((f && ["bonds", "stringList", "-=bonds", "-=stringList"].some(k => k in f)) || "name" in (chg ?? {})) go();
     });
     // A bond in reach isn't taken off by hand (the system's panel lets anyone try): it comes straight back.
-    Hooks.on("deleteActiveEffect", (effect) => { if (effect?.flags?.[BOND_POWER_SCOPE]?.bondStatus) go(); });
+    Hooks.on("deleteActiveEffect", (effect) => { if (effect?.flags?.[BOND_POWER_SCOPE]?.bondStatus || TSLBondAuras._isEmotion(effect)) go(); });
+    // An emotion came or went (ours, or a HUD toggle): Fear's flaw follows who's in sight.
+    Hooks.on("createActiveEffect", (effect) => { if (TSLBondAuras._isEmotion(effect)) go(); });
     go();   // `ready` comes after `canvasReady` on load: the first pass is now
   }
 }
@@ -416,6 +426,8 @@ globalThis.TSLBondNear = TSLBondNear;
 class TSLBondMoments {
   static changes(gifts, label, actor) {
     const out = [];
+    // An attack alone (Anger's Fury): advantage on attack rolls only — the moment waits for one.
+    if (gifts.attack && typeof TSLEmotions !== "undefined") out.push(...TSLEmotions.modeChanges("attack", 1));
     if (gifts.adv) {
       if (game.system.id === "a5e") {
         for (const k of ["attack", "abilityCheck", "abilitySave", "skillCheck"])
@@ -433,6 +445,7 @@ class TSLBondMoments {
   static describe(gifts, actor = null) {
     const bonus = gifts.bonus === "prof" ? (actor && typeof TSLTalk !== "undefined" ? TSLTalk.profBonus(actor) : null) : gifts.bonus;
     return [
+      gifts.attack ? _t("advantage on the next attack roll") : null,
       gifts.adv ? _t("advantage on the next roll") : null,
       bonus ? _t("+{n} on the next roll", { n: bonus }) : gifts.bonus === "prof" ? _t("your proficiency bonus again on the next roll") : null,
     ].filter(Boolean).join(" · ");
@@ -442,21 +455,36 @@ class TSLBondMoments {
     if (!actor || !gifts) return null;
     const changes = TSLBondMoments.changes(gifts, name, actor);
     const [made] = await actor.createEmbeddedDocuments("ActiveEffect", [{
-      name, img: "modules/tsl-social-conflict/icons/badges/moment.svg", origin: `module.${BOND_POWER_SCOPE}`, disabled: false, changes,
+      name, img: "modules/tsl-social-conflict/icons/glyphs/moment.svg", origin: `module.${BOND_POWER_SCOPE}`, disabled: false, changes,
       statuses: ["tsl-bond-moment", TSL_STATUS_MARK], ...tslShowIcon(), description: TSLBondMoments.describe(gifts, actor),
       flags: { [BOND_POWER_SCOPE]: { bondMoment: { gifts } } },
     }]);
     return made ?? null;
   }
 
-  /** End a bearer's moments once they've rolled (active GM). */
+  /**
+   * Is this chat message an attack roll? dnd5e 6 makes it a message of type
+   * "attack" (older ones: `flags.dnd5e.roll.type`); a5e lists what it rolled
+   * in `system.rollData`, an attack among them as `type: "attack"`.
+   */
+  static isAttack(msg) {
+    if (msg?.type === "attack" || msg?.flags?.dnd5e?.roll?.type === "attack") return true;
+    const rd = msg?.system?.rollData;
+    return Array.isArray(rd) && rd.some(r => r?.type === "attack");
+  }
+
+  /** End a bearer's moments once they've rolled (active GM) — one for an attack alone, once they've attacked. */
   static registerHooks() {
     const isActiveGM = () => game.user.isGM && (!game.users.activeGM || game.users.activeGM.isSelf);
     Hooks.on("createChatMessage", async (msg) => {
       if (!isActiveGM() || !msg?.rolls?.length) return;
       const actor = game.actors.get(msg.speaker?.actor);
-      const ids = (actor?.effects ?? []).filter(e => e.flags?.[BOND_POWER_SCOPE]?.bondMoment).map(e => e.id);
-      if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
+      const attack = TSLBondMoments.isAttack(msg);
+      const ids = (actor?.effects ?? []).filter(e => {
+        const m = e.flags?.[BOND_POWER_SCOPE]?.bondMoment;
+        return m && (!m.gifts?.attack || attack);
+      }).map(e => e.id);
+      if (ids.length) await TSLBondAuras._drop(actor, ids);
     });
   }
 }
@@ -549,18 +577,22 @@ class TSLBondPowers {
    *    it is read off the rest's own chat message (its speaker).
    */
   static registerRestHooks() {
-    const ready = (actor) => {
+    const rested = (actor, long) => {
       actor = actor ? (game.actors.get(actor.id) ?? actor) : null;
       if (!actor || !(game.user.isGM || actor.isOwner)) return;
-      TSLBondStore.clearUsed(actor.id).catch(() => {});
-      // …and an emotion not acted out calms down by itself (the user's pick, 2026-11-20: «До довгого відпочинку»).
-      if (typeof TSLEmotions !== "undefined") TSLEmotions.restCalm(actor).catch(() => {});
+      // Any rest: an emotion's power (once per short rest) is ready again.
+      if (typeof TSLEmotions !== "undefined") TSLEmotions.restReady(actor).then(() => {
+        // …and after a long one, an emotion not acted out calms down by itself (the user's pick, 2026-11-20: «До довгого відпочинку»).
+        if (long) return TSLEmotions.restCalm(actor);
+      }).catch(() => {});
+      if (long) TSLBondStore.clearUsed(actor.id).catch(() => {});
     };
-    Hooks.on("dnd5e.restCompleted", (actor, result) => { if (result?.longRest) ready(actor); });
+    Hooks.on("dnd5e.restCompleted", (actor, result) => rested(actor, !!result?.longRest));
     Hooks.on("a5e.restCompleted", (_mgr, info) => {
-      if (info?.data?.restType !== "long") return;
+      const type = info?.data?.restType;
+      if (type !== "long" && type !== "short") return;
       const sp = info?.message?.speaker ?? {};
-      ready(game.actors.get(sp.actor) ?? globalThis.canvas?.tokens?.get?.(sp.token)?.actor ?? null);
+      rested(game.actors.get(sp.actor) ?? globalThis.canvas?.tokens?.get?.(sp.token)?.actor ?? null, type === "long");
     });
   }
 }
