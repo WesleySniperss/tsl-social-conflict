@@ -174,7 +174,12 @@ async function migrateToV3() {
   }
 }
 
-// The five emotions join the Token HUD's status palette (after every system has set its own).
+// The system's own Frightened is our Fear: whoever puts it on — the HUD, a spell — it's one status.
+Hooks.on("preCreateActiveEffect", (fx) => {
+  try { TSLEmotions.adopt(fx); } catch (err) { console.error("TSL | Fear and the system's Frightened:", err); }
+});
+
+// The emotions join the Token HUD's status palette (after every system has set its own).
 Hooks.once("setup", () => {
   try { TSLEmotions.registerStatuses(); }
   catch (err) { console.error("TSL | Emotion statuses failed:", err); }

@@ -116,7 +116,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
     // condition and concentration check of a fight.
     const effectTouch = (effect) => {
       if (effect?.parent?.documentName !== "Actor") return;
-      if (effect.flags?.[VIZ_SCOPE] || [...(effect.statuses ?? [])].some(s => String(s).startsWith("tsl-"))) this._rerender();
+      if (effect.flags?.[VIZ_SCOPE] || TSLEmotions.idOf(effect) || [...(effect.statuses ?? [])].some(s => String(s).startsWith("tsl-"))) this._rerender();
     };
     on("createActiveEffect", effectTouch);
     on("deleteActiveEffect", effectTouch);

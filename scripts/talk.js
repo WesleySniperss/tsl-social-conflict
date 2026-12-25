@@ -165,9 +165,9 @@ const TECHNIQUES = {
     rule: "Say what you hold over them — a secret from anyone will do: the GM decides if it bites. Their Fear, once the party knows it, adds +2. Hit: they do it, Frightened of you — and they take a String on you. Miss: they call your bluff — their emotion on you. Either way they may be your Enemy now: the GM says." },
   seduce:    { approach: "heart",    job: "gambit", label: "Seduce",    skills: ["per", "prf"], needs: "desire",
     line: "their Desire, or what's between you",
-    win: "they do it for you — and you let them close: a String on you",
+    win: "they do it for you, Charmed — and you let them close: a String on you",
     miss: "they turn it down — their emotion, and a String on you; if you leaned on a bond of ●● or more, heartbreak instead: Grieving",
-    rule: "Their Desire, once the party knows it, adds +2. Hit: they do it for you, no price — and closeness cuts both ways: they take a String on you. Miss: they've seen your heart — a String on you, and their emotion; if you leaned on a bond of ●● or more, heartbreak instead — you're Grieving." },
+    rule: "Their Desire, once the party knows it, adds +2. Hit: they do it for you, no price, and they're Charmed by you. Closeness cuts both ways: they take a String on you. Miss: they've seen your heart — a String on you, and their emotion; if you leaned on a bond of ●● or more, heartbreak instead — you're Grieving." },
   deceive:   { approach: null, anyWay: true, job: "gambit", label: "Deceive", skills: ["dec", "prf"], icon: "fa-mask", color: "#a9b4c0",
     line: "a lie that works — until it doesn't",
     win: "they believe it and act on it — no price, and no String either; the lie stays on record until it comes out",
@@ -1020,6 +1020,7 @@ class TSLTalk {
       if (r?.added) note(_t("{img} {name} is <b>{emotion}</b> — {what} It drives to <b>{drive}</b>: {clear} Until that's done, or a long rest.", {
         img: `<img class="tsl-emo-ico" src="${EMOTIONS[emo].img}" alt="">`, name, emotion: EMOTIONS[emo].label, what: esc(TSLEmotions.effectLine(emo)),
         drive: esc(EMOTIONS[emo].drive), clear: esc(EMOTIONS[emo].clear) }), "bad");
+      if (r?.immune) note(TSLEmotions.immuneLine(actor), "");
       return r;
     };
 
@@ -1034,11 +1035,11 @@ class TSLTalk {
         : _t("{icon} <b>{approach}</b> is their wall — disadvantage, the worse of two dice.", { icon: `<i class="fas fa-door-closed"></i>`, approach: APPROACHES[ap].label }), "bad");
     } else if (wallDown && known.wall) {
       // The party knows this is their wall — and sees why it didn't stand. (Unknown, the dice show nothing.)
-      note(_t("{icon} <b>{approach}</b> is their wall — but they're {emotion}: advantage and disadvantage cancel out. A normal roll.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: EMOTIONS[wallDown].label }), "good");
+      note(_t("{icon} <b>{approach}</b> is their wall — but they're {emotion}: advantage and disadvantage cancel out. A normal roll.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(wallDown) }), "good");
     }
     if (openedBy) {
-      note(p.cancel ? _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: EMOTIONS[openedBy].label })
-        : _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage, the better of two dice.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: EMOTIONS[openedBy].label }), "good");
+      note(p.cancel ? _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) })
+        : _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage, the better of two dice.", { icon: `<i class="fas fa-door-open"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) }), "good");
     }
     // What the speaker carried into it: their emotion's strength or weakness on this skill.
     { const skill = SKILL_LABELS[p.skill] ?? p.skill;
@@ -1145,6 +1146,11 @@ class TSLTalk {
             stringOnYou = _t("They'll pay you back");
           } else if (tech.id === "seduce") {
             note(_t("{who} does it — for you.", { who }), "good");
+            // As Blackmail leaves fear, this leaves the system's Charmed.
+            const charm = await TSLEmotions.charm(npc, src);
+            const heart = CONFIG.statusEffects?.find?.(s => s.id === "charmed")?.img ?? "";
+            if (charm?.added) note(_t("{img} {who} is <b>Charmed</b>: {you} talks to them with advantage, whatever the way, and has no attack to fear from them — until {you} or a friend harms them. The GM takes it off.", { img: `<img class="tsl-emo-ico" src="${heart}" alt="">`, who, you }), "good");
+            if (charm?.immune) note(_t("{who} can't be charmed: this yes is all there is.", { who }), "");
             // All in always binds you: closeness cuts both ways.
             note(_t("You let them close to get it — and they know it."), "");
             stringOnYou = _t("You let them close");
@@ -1323,7 +1329,7 @@ class TSLTalk {
     const title = `${ap ? `${ap.label} · ` : ""}${tech.label}${sized ? ` · ${(tech.anyWay ? TSLTalk.lieSize(p.size) : ASK_SIZES[p.size])?.short ?? ""}` : ""}`;
     const tag = rel === "key" ? `<span class="tsl-x-tag tsl-x-tag--key"><i class="fas fa-key"></i> ${_t("Key")}</span>`
       : rel === "wall" ? `<span class="tsl-x-tag tsl-x-tag--wall"><i class="fas fa-door-closed"></i> ${_t("Wall")}</span>`
-      : p.open && EMOTIONS[p.open] ? `<span class="tsl-x-tag tsl-x-tag--open"><i class="fas fa-door-open"></i> ${esc(EMOTIONS[p.open].label)}</span>` : "";
+      : p.open && TSLEmotions.openerLabel(p.open) ? `<span class="tsl-x-tag tsl-x-tag--open"><i class="fas fa-door-open"></i> ${esc(TSLEmotions.openerLabel(p.open))}</span>` : "";
     let kept = false;
     const die = (d, extra = "") => {
       const k = !kept && d === p.natural;

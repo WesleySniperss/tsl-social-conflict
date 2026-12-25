@@ -291,7 +291,8 @@ class TSLAbilities {
           else if (fx === "silence") {
             await TSLAbilities.setSilence(npc, pc.id, true);
           } else if (fx.emotion) {
-            await TSLEmotions.add(pc, fx.emotion, { by: npc.id });
+            const r = await TSLEmotions.add(pc, fx.emotion, { by: npc.id });
+            if (r?.immune) after.push({ html: TSLEmotions.immuneLine(pc), tone: "" });
           } else if ((fx.shift || fx.begin) && !fx.pick) {
             const s = fx.begin ? await TSLBondStore.begin(npc.id, pc.id, fx.begin, fx.begin === "enemy" ? 2 : 1) : await TSLBondStore.shift(npc.id, pc.id, fx.shift);
             after.push({ html: s ? TSLTalk._bondLine(npc, pc, s) : _t("What they are to each other now is the GM's call (Bonds)."), tone: "bad" });

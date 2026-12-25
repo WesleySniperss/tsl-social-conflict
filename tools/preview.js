@@ -71,7 +71,8 @@ async function setup() {
   // The system's own conditions exist in the world (Foundry's core icons), and Lyra is Prone — our menu lists none of them.
   CONFIG.statusEffects.push(...[["blinded", "Blinded", "blind"], ["charmed", "Charmed", "heart"], ["deafened", "Deafened", "deaf"], ["frightened", "Frightened", "terror"],
     ["grappled", "Grappled", "net"], ["poisoned", "Poisoned", "poison"], ["prone", "Prone", "falling"], ["restrained", "Restrained", "padlock"], ["stunned", "Stunned", "daze"], ["unconscious", "Unconscious", "unconscious"]]
-    .map(([id, name, ic]) => ({ id, name, img: `icons/svg/${ic}.svg` })));
+    .map(([id, name, ic]) => ({ id, name, img: id === "charmed" ? url(path.join(ROOT, "../../systems/a5e/assets/icons/charmed.svg")) : `icons/svg/${ic}.svg` })));   // core has no picture for Charmed: the system's own
+  R.TSLEmotions.registerStatuses();   // as on "setup": Fear takes the system's Frightened, icon and all
   lyra.effects.push({ id: "fxProne", name: "Prone", statuses: new Set(["prone"]), flags: {} });
   await SAM.setActorData(lyra, { notes: "Third daughter of a ruined house. Talks her way in, then out.", triad: { power: 1, attention: 2, order: 1 } });
   await SAM.setArchetype(roell, "tyrant");
@@ -301,6 +302,15 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     await SAM.setKnown(roell, { wall: true });
     if (!R.TSLEmotions.has(roell, "frightened")) await R.TSLEmotions.mark(roell, "frightened", { title: "preview" });
     page("chronicle-talk-walldown", await chron(mira, "talk", { _tTarget: "roell", _tTech: "demand" }, "player"), 560, 1250);
+  }
+
+  // ── A Seduce that worked: Charmed, with whose charm it is — the card, the GM's screen, the tiles ──
+  {
+    await R.TSLEmotions.charm(ilse, lyra);
+    page("charm-gm", await chron(ilse, "talk"), 560, 1100);
+    page("charm-profile", await chron(ilse, "profile"), 560, 620);
+    page("charm-player", await chron(lyra, "talk", { _tTarget: "ilse", _tMode: "ask" }, "player"), 560, 900);
+    await R.TSLEmotions.uncharm(ilse);
   }
 
   console.log(pages.map((p) => p.name).join("\n"));

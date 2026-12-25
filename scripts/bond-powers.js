@@ -340,7 +340,7 @@ class TSLBondAuras {
 
   /** An emotion's effect — ours, or the Token HUD's toggle of one. */
   static _isEmotion(effect) {
-    return !!effect?.flags?.[BOND_POWER_SCOPE]?.emotion || [...(effect?.statuses ?? [])].some(s => typeof s === "string" && s.startsWith("tsl-emo-"));
+    return !!TSLEmotions.idOf(effect);
   }
 
   /** Wire the recompute to everything that changes who stands where, who's hidden, or what binds them. */

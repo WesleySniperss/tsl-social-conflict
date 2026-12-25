@@ -168,8 +168,10 @@ function makeActor(id, { cha = 0, wis = 0, con = 0, int = 0 } = {}, { npc = fals
     setFlag: async (scope, key, val) => { setProperty(flags, `${scope}.${key}`, clone(val)); return a; },
     unsetFlag: async (scope, key) => { const s = flags[scope]; if (s) delete s[key]; return a; },
     update: async (patch) => { for (const [k, v] of Object.entries(patch)) setProperty(a, k, v); return a; },
-    createEmbeddedDocuments: async (_t, arr) => {
+    createEmbeddedDocuments: async (_t, arr, opts = {}) => {
       for (const e of arr) {
+        // As the server does: a kept id must be free.
+        if (opts.keepId && e._id) { if (effects.some((x) => x.id === e._id)) throw new Error(`stub: effect ${e._id} already exists`); e.id = e._id; }
         e.id ??= "fx" + (++globalThis.__fxSeq);
         e.statuses = new Set(e.statuses ?? []);
         effects.push(e);
@@ -1882,6 +1884,175 @@ if (require.main === module) (async () => {
       await BS.add("syP", "syN", { type: "friend", attitude: 1 });
       game.socket.emit = emit; n2.isOwner = true; game.user.isGM = true;
       ok(`…a player's new bond with an NPC is sent to the GM to mirror`, asked.includes("bondMirror"));
+    }
+
+    // ═══ One status with the system's: Fear is its Frightened; its Charmed counts in a talk ═══
+    {
+      const TE = R.TSLEmotions, savedFx = CONFIG.statusEffects, savedImg = R.EMOTIONS.frightened.img, savedSys = game.system.id, savedI18n = game.i18n;
+      const SID = "frightened000000";   // a5e's getStaticId; dnd5e's is another fixed id
+      game.system.id = "a5e";
+      game.i18n = { ...(savedI18n ?? {}), localize: (k) => ({ "A5E.conditions.frightened.name": "Frightened", "A5E.conditions.frightened.description": "<p>Disadvantage while it sees the source of its fear.</p>" }[k] ?? k) };
+      // As a5e's ConditionManager builds them.
+      const a5eList = () => [
+        { _id: "charmed000000000", id: "charmed", name: "Charmed", img: "systems/a5e/assets/icons/charmed.svg", statuses: [], changes: [] },
+        { _id: SID, id: "frightened", name: "A5E.conditions.frightened.name", img: "icons/svg/terror.svg", description: "A5E.conditions.frightened.description", statuses: [], changes: [] }];
+      CONFIG.statusEffects = a5eList();
+      TE.registerStatuses(); TE.registerStatuses();
+      const ids = CONFIG.statusEffects.map((x) => x.id);
+      ok(`the Token HUD shows Frightened once — the system's; our other four beside it`,
+        ids.filter((x) => /frightened/.test(x)).join() === "frightened" && ids.filter((x) => x.startsWith("tsl-emo-")).length === 4 && R.EMOTIONS.frightened.img === "icons/svg/terror.svg");
+
+      const fear = (a) => a.effects.filter((e) => [...e.statuses].includes("frightened"));
+      const p = pc("cnP"), t = npc("cnT", "tyrant");
+      await TE.mark(p, "frightened", { title: "test" });
+      const [mine] = fear(p);
+      ok(`Fear from a talk IS the system's condition: its id (so its HUD and panel can take it off), name and icon, its text — and ours after it`,
+        fear(p).length === 1 && mine.id === SID && [...mine.statuses].join() === "frightened" && mine.name === "Frightened" && mine.img === "icons/svg/terror.svg"
+        && /source of its fear/.test(mine.description) && /Perception with advantage/.test(mine.description) && !/A5E\./.test(mine.description)
+        && mine.changes.some((c) => c.key === "system.skills.prc.rollMode") && TE.has(p, "frightened"));
+      await TE.mark(p, "frightened");
+      ok(`…and off again from the Chronicle: nothing left`, !fear(p).length && !TE.has(p, "frightened"));
+
+      // The system makes one itself: a pending document on its way to the actor.
+      const pending = (actor, data) => {
+        const doc = { flags: {}, disabled: false, ...data, statuses: new Set(data.statuses), parent: actor, _source: { system: { changes: data.changes ?? [] } } };
+        doc.updateSource = (u) => { for (const [k, v] of Object.entries(u)) doc[k] = isObj(v) && isObj(doc[k]) ? mergeObject(doc[k], v) : v; };
+        return doc;
+      };
+      const land = async (actor, data) => {
+        const doc = pending(actor, data); actor.documentName = "Actor";
+        const took = TE.adopt(doc);
+        const { parent: _p, _source: _s, updateSource: _u, ...plain } = doc;
+        await actor.createEmbeddedDocuments("ActiveEffect", [{ ...plain, statuses: [...doc.statuses] }]);
+        return { took, doc };
+      };
+      const h = pc("cnH");
+      const hud = await land(h, { id: SID, name: "Frightened", statuses: ["frightened"], description: "A5E.conditions.frightened.description" });
+      ok(`put on from the Token HUD, the system's Frightened gets what ours has — in v14's own shape — and is the same thing in the Chronicle`,
+        hud.took && TE.of(h).map((e) => `${e.id}:${e.foreign}`).join() === "frightened:false" && hud.doc.system.changes.some((c) => c.key === "system.skills.prc.rollMode" && c.type === "add" && !("mode" in c))
+        && /source of its fear/.test(hud.doc.description) && /Perception with advantage/.test(hud.doc.description));
+      await TE.add(h, "angry");
+      ok(`…one at a time holds for it too`, TE.of(h).map((e) => e.id).join() === "angry" && !fear(h).length);
+      ok(`the system's other conditions are left alone`, TE.adopt(pending(h, { id: "x", statuses: ["prone"] })) === false && TE.adopt(pending({ documentName: "Item" }, { id: "x", statuses: ["frightened"] })) === false);
+
+      // A spell's own effect: read, added to, never taken off by the module itself.
+      const v = pc("cnV"); npc("cnC", "tyrant");
+      const cast = await land(v, { id: "spellfx", name: "Cause Fear", statuses: ["frightened"], origin: "Actor.cnC.Item.fear", changes: [{ key: "system.x", type: "add", value: 1 }] });
+      const [felt] = TE.of(v);
+      ok(`a spell's Frightened counts, keeps its own changes, and knows who cast it (their fear waits for them to be in sight)`,
+        cast.took && felt.id === "frightened" && felt.foreign && felt.by === "cnC" && cast.doc.system.changes[0].key === "system.x" && !cast.doc.system.changes.some((c) => /wis\.save/.test(c.key)) && TE.opening(null, v, "pressure") === "frightened");
+      await TE.add(v, "angry");
+      const kept = fear(v).length === 1 && TE.has(v, "angry");
+      const calmed = await TE.restCalm(v);
+      ok(`…a new emotion doesn't end the spell, nor does the module's long rest; the GM can`, kept && calmed === 1 && fear(v).length === 1 && !TE.has(v, "angry") && (await TE.unset(v, "frightened")) && !fear(v).length);
+
+      // Immune to the condition: they don't feel it.
+      const im = npc("cnI", "tyrant"); im.system.traits = { conditionImmunities: ["frightened"] };
+      const r1 = await TE.add(im, "frightened"), m1 = await TE.mark(im, "frightened");
+      const im5 = npc("cnI5", "tyrant"); im5.system.traits = { ci: { value: new Set(["frightened"]) } };
+      ok(`immune to the condition — in either system's words — they don't feel it`, r1.immune && !r1.added && m1 === null && !TE.has(im, "frightened") && (await TE.add(im5, "frightened")).immune);
+      const g = pc("cnG"); g.system.traits = { conditionImmunities: ["frightened"] };   // as Grief leaves them on the sheet
+      await TE.add(g, "hopeless");
+      const gr = await roll(g, t, { technique: "demand", size: "costly" }, [1, 1]);
+      ok(`…so Grief holds: a Tyrant who hits back can't frighten them, and the card says so (${gr.grade})`, gr.grade === "botch" && TE.of(g).map((e) => e.id).join() === "hopeless" && /can't be frightened/.test(lastCard()));
+
+      // A world from before, with two of them side by side.
+      const old = pc("cnO");
+      old.effects.push({ id: "oldFear", name: "Frightened", statuses: new Set(["tsl-emo-frightened"]), changes: [], flags: { [SCOPE]: { emotion: { id: "frightened", by: "cnT", fx: 6 } } } },
+        { id: SID, name: "Frightened", statuses: new Set(["frightened"]), changes: [], flags: {} });
+      await TE.sync(old);
+      ok(`an old world's two become one on the GM's load, keeping who caused it`, old.effects.length === 1 && old.effects[0].id === SID && TE.of(old)[0].by === "cnT" && !TE.of(old)[0].foreign);
+
+      // An unlinked token carries its own copy: what its HUD puts on is seen, and comes off.
+      const w = npc("cnW", "tyrant"), copy = npc("cnW", "tyrant"); copy.isToken = true;
+      actorStore.cnW = w;
+      const wasTok = canvas.tokens.placeables;
+      canvas.tokens.placeables = [{ actor: copy, document: { actorLink: false } }];
+      await land(copy, { id: SID, name: "Frightened", statuses: ["frightened"] });
+      const seen = TE.has(w, "frightened") && T.relationFor(p, w, "pressure").down === "frightened";   // Pressure is a Tyrant's wall
+      const off = await TE.unset(w, "frightened");
+      canvas.tokens.placeables = [{ actor: copy, document: { actorLink: false } }, { actor: npc("cnW2", "tyrant"), document: { actorLink: false } }];
+      ok(`what the Token HUD puts on an unlinked token is on them in the Chronicle too — and comes off from there`, seen && off && !copy.effects.length && !TE.has(w, "frightened"));
+      canvas.tokens.placeables = wasTok;
+
+      // Charmed.
+      const ch = npc("cnZ", "tyrant");
+      const arch = SAM.getArchetype(ch), third = ["pressure", "heart", "reason"].find((a) => a !== arch.key && a !== arch.wall);
+      const before = T.relationFor(p, ch, third);
+      ch.effects.push({ id: "charmed000000000", name: "Charmed", statuses: new Set(["charmed"]), flags: {} });
+      ok(`Charmed (the system's): advantage on a way that was a normal roll, their wall cancels out, their key gains nothing more`,
+        !before.open && T.relationFor(p, ch, third).open === "charmed" && T.relationFor(p, ch, arch.wall).down === "charmed" && T.relationFor(p, ch, arch.wall).rel === "plain" && T.relationFor(p, ch, arch.key).open === null
+        && !TE.of(ch).length);
+      const tech = { pressure: "demand", heart: "appeal", reason: "argument" }[third];
+      const cr = await roll(p, ch, { technique: tech, size: "small" }, [4, 16]);
+      ok(`…the roll takes the better die, and the card says why`, cr.natural === 16 && cr.open === "charmed" && /Charmed/.test(lastCard()) && !/undefined/.test(lastCard()));
+      ch.effects[0].origin = "Actor.cnH.Item.charm";
+      ok(`…charmed by someone the system names: theirs alone`, T.relationFor(h, ch, third).open === "charmed" && T.relationFor(p, ch, third).open === null);
+      ch.effects[0].disabled = true;
+      ok(`…switched off on the sheet, it doesn't count`, T.relationFor(h, ch, third).open === null);
+
+      // A wall that is only the party's guess is said as a guess, a state on them or not.
+      {
+        const gn = npc("cnG9", "dogmatic"), gp = pc("cnG8");   // a Zealot's wall is Reason; the Caretaker they guess has it too
+        await SAM.setActorData(gn, { guess: "caretaker" });
+        gn.effects.push({ id: "charmed000000000", name: "Charmed", statuses: new Set(["charmed"]), flags: {} });
+        const app = Object.assign(new R.SocialFencingApp(gp), { _tMode: "ask" });
+        const html = app._askPanel(gp, gn, { isPC: true });
+        ok(`a guessed wall under a Charmed is marked as the party's guess, not told as a fact`, T.guessRelation(gn, "reason") === "wall" && T.knownRelation(gn, "reason") === "unknown" && /your guess: their wall — but they(?:'|&#39;)re Charmed/.test(html) && !/>\s*their wall — but/.test(html));
+      }
+
+      // A Seduce that works leaves it: the system's condition, with whose charm it is.
+      const CID = "charmed000000000", charms = (a) => a.effects.filter((e) => [...e.statuses].includes("charmed"));
+      const sP = pc("cnS1"), sQ = pc("cnS2"), sN = npc("cnS3", "tyrant");
+      const sMiss = await roll(sP, sN, { technique: "seduce", size: "small" }, [2, 2]);
+      ok(`a Seduce that misses leaves no Charmed (${sMiss.grade})`, !charms(sN).length);
+      await roll(sP, sN, { technique: "seduce", size: "small" }, [19, 19]);
+      const [cf] = charms(sN);
+      ok(`a Seduce that works leaves them Charmed — the system's own (its id, name, icon), once, and it says whose`,
+        charms(sN).length === 1 && cf.id === CID && cf.name === "Charmed" && /charmed\.svg/.test(cf.img) && cf.flags[SCOPE].charm.by === "cnS1" && cf.description.includes(sP.name)
+        && /is <b>Charmed<\/b>/.test(lastCard()) && SS.countOn("cnS3", "cnS1") === 1 && !TE.of(sN).length);
+      const sArch = SAM.getArchetype(sN), sThird = ["pressure", "heart", "reason"].find((a) => a !== sArch.key && a !== sArch.wall);
+      ok(`…advantage for that one alone, and their wall cancels out`, T.relationFor(sP, sN, sThird).open === "charmed" && T.relationFor(sQ, sN, sThird).open === null && T.relationFor(sP, sN, sArch.wall).down === "charmed" && T.relationFor(sQ, sN, sArch.wall).rel === "wall");
+      ok(`…the GM's screen says whose charm it is`, TE.openerLabel("charmed", sN) === `Charmed (${sP.name})` && TE.openerLabel("charmed") === "Charmed");
+      { const app = new R.SocialFencingApp(sN), wasGM = game.user.isGM;
+        const gmTag = app._charmTag(sN); game.user.isGM = false; const plTag = app._charmTag(sN); game.user.isGM = wasGM;
+        ok(`…in the Chronicle: a tag with whose it is — the × is the GM's alone; a character's Charmed stays with the system`, wasGM && /data-charm-clear="cnS3"/.test(gmTag) && gmTag.includes(sP.name) && plTag.includes(sP.name) && !/data-charm-clear/.test(plTag) && app._charmTag(sP) === ""); }
+      const again = await TE.charm(sN, sP), other = await TE.charm(sN, sQ);
+      ok(`…again by the same one: it stays; by another: theirs now — one status either way`, !again.added && other.added && charms(sN).length === 1 && TE.charms(sN)[0].by === "cnS2");
+      ok(`…it's no emotion: one of those comes and goes beside it`, (await TE.add(sN, "angry")).added && charms(sN).length === 1 && (await TE.unset(sN, "angry"), charms(sN).length === 1));
+      ok(`…and the GM takes it off`, (await TE.uncharm(sN)) === 1 && !charms(sN).length && T.relationFor(sQ, sN, sThird).open === null);
+
+      sN.effects.push({ id: "spellCharm", name: "Charm Person", statuses: new Set(["charmed"]), origin: "Actor.cnS2.Item.charm", flags: {} });
+      await TE.charm(sN, sP);
+      const both = charms(sN).map((e) => e.id).sort().join();
+      await TE.uncharm(sN, { all: false });
+      ok(`a spell's Charmed is left alone: ours stands beside it, and goes without it`, both === [CID, "spellCharm"].sort().join() && charms(sN).map((e) => e.id).join() === "spellCharm");
+      const sH = npc("cnS4", "tyrant");
+      sH.effects.push({ id: CID, name: "Charmed", statuses: new Set(["charmed"]), flags: {} });
+      ok(`one the GM put on by hand counts for whoever talks: a Seduce leaves it as it is`, !(await TE.charm(sH, sP)).added && charms(sH).length === 1 && !charms(sH)[0].flags[SCOPE]);
+      const sI = npc("cnS5", "tyrant"); sI.system.traits = { conditionImmunities: ["charmed"] };
+      await roll(sP, sI, { technique: "seduce", size: "small" }, [19, 19]);
+      ok(`immune to being charmed: they say yes, and nothing stays`, !charms(sI).length && /can(?:'|&#39;)t be charmed/.test(lastCard()) && /for you/.test(lastCard()));
+
+      // An unlinked token whose copy hid it (the GM took it off there): it lands on the token too, and comes off both.
+      const uW = npc("cnS6", "tyrant"), uC = npc("cnS6", "tyrant"); uC.isToken = true; actorStore.cnS6 = uW;
+      const wasTok2 = canvas.tokens.placeables;
+      canvas.tokens.placeables = [{ actor: uC, document: { actorLink: false } }];
+      await TE.charm(uW, sP);
+      const onBoth = charms(uC).length === 1 && TE.charmed(uW, sP);
+      await TE.uncharm(uW);
+      ok(`on an unlinked token: seen there, and off from both`, onBoth && !charms(uC).length && !charms(uW).length);
+      canvas.tokens.placeables = wasTok2;
+
+      // dnd5e says its rule by a page of its rules, and has a fixed id of its own.
+      game.system.id = "dnd5e";
+      CONFIG.statusEffects = [{ _id: "dnd5efrightened0", id: "frightened", name: "Frightened", img: "systems/dnd5e/icons/svg/statuses/frightened.svg", reference: "Compendium.x.y" }];
+      TE.registerStatuses();
+      const d5 = pc("cn5"); await TE.add(d5, "frightened");
+      ok(`dnd5e: the same — its id, its icon, its rules page, our strength on its own key`, d5.effects[0].id === "dnd5efrightened0" && /@Embed\[Compendium\.x\.y inline\]/.test(d5.effects[0].description)
+        && d5.effects[0].img.startsWith("systems/dnd5e/") && d5.effects[0].changes.some((c) => c.key === "system.skills.prc.roll.mode"));
+
+      CONFIG.statusEffects = savedFx; R.EMOTIONS.frightened.img = savedImg; game.system.id = savedSys; game.i18n = savedI18n;
     }
 
     // ═══ What an NPC does with a String: their moves ═══

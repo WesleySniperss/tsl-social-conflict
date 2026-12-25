@@ -33,6 +33,15 @@
  * who frightened them has a token on the same map (TSLEmotions.refreshSight,
  * from the bond refresh pass).
  *
+ * One status, not two (the user, 2026-12-25: «вони мають об'єднуватися»): where
+ * the system has a condition that IS an emotion of ours — Fear, its Frightened —
+ * the emotion is that very condition (`condition`): the system's id, name, icon
+ * and text, ours added to it. Put on from the Token HUD, from the Chronicle or by
+ * a spell, it's the same status (`adopt`); a spell's own effect the module reads
+ * and adds to, but never takes off by itself (`foreign`). The system's Charmed
+ * is no emotion, but D&D gives the charmer advantage on social checks: it counts
+ * in a talk (`charmed`), and a Seduce that works leaves it (`charm`).
+ *
  * Where they come from — rarely (the user's pick, 2026-11-20: «Провал і ва-банк»):
  *   • a bad miss (5 under the DC, or a 1): the one you faced hits back with
  *     their nature's emotion; any miss of an all-in or a Provoke too;
@@ -78,7 +87,13 @@ function tslSystemStatus() {
  */
 const TSL_STATUS_MARK = "tsl-social";
 /** Bumped when what an emotion puts on a sheet or says changes: older effects are written anew on the GM's load. */
-const EMOTION_FX_VERSION = 6;
+const EMOTION_FX_VERSION = 7;
+/** The system's own status with this id (CONFIG.statusEffects), or null. */
+function tslCondition(sid) {
+  const list = globalThis.CONFIG?.statusEffects;
+  if (!sid || !list) return null;
+  return (Array.isArray(list) ? list.find(s => s?.id === sid) : list[sid]) ?? null;
+}
 /** Our status icons: one badge each, drawn for the 20 px a token gives a status. */
 const TSL_ICONS = "modules/tsl-social-conflict/icons/glyphs";
 
@@ -89,6 +104,7 @@ const TSL_ICONS = "modules/tsl-social-conflict/icons/glyphs";
  *     `death`, `immune:<condition>`): advantage on the edge, disadvantage on
  *     the flaw; `num:<attack|save>:<n>` is a plain number (Shame's −1);
  *     `edgeText` / `flawText` say it, `edgeShort` / `flawShort` name it on a tile.
+ *   `condition` — the system's own condition it is, where the system has one.
  *   `flawSight` — the flaw counts only while the one who caused it is in sight.
  *   `power` — once per short rest (`fx: "attack"`: one attack with advantage;
  *     no fx — the table plays it).
@@ -110,6 +126,7 @@ const EMOTIONS = {
   },
   frightened: {
     id: "frightened", label: "Frightened", img: `${TSL_ICONS}/emo-frightened.svg`, color: "#9fb4c8",
+    condition: "frightened",
     theme: "eyes without nerve",
     edge: ["skill:prc"],               edgeText: "Perception with advantage, and Disengage as a bonus action",
     flaw: ["save:wis"],                flawText: "Wisdom saves with disadvantage while what frightened you is in sight",
@@ -152,12 +169,68 @@ const EMOTIONS = {
 };
 const EMOTION_ORDER = ["angry", "frightened", "guilty", "insecure", "hopeless"];
 
+/** A system condition's own part of an effect — its fixed id (so its HUD and panels know it), name, icon — and its rule as text: a5e's comes as a key, dnd5e's as a page of its rules. */
+function tslConditionData(c) {
+  const loc = (s) => globalThis.game?.i18n?.localize?.(s ?? "") ?? s ?? "";
+  return {
+    data: { ...(c._id ? { _id: c._id } : {}), name: loc(c.name), img: c.img, statuses: [c.id, ...(c.statuses ?? [])] },
+    said: c.description ? loc(c.description) : c.reference ? `@Embed[${c.reference} inline]` : "",
+  };
+}
+
 /** The skills an emotion's spec names (the talk rolls one of them). */
 function tslSpecSkill(spec) { return spec.startsWith("skill:") ? spec.slice(6) : null; }
 
 class TSLEmotions {
 
-  static statusId(id) { return `tsl-emo-${id}`; }
+  /** The status it shows as: the system's own condition where there is one, else ours. */
+  static statusId(id) { return tslCondition(EMOTIONS[id]?.condition)?.id ?? `tsl-emo-${id}`; }
+
+  /** Which emotion an effect is: by our flag, by our status — or by the system's condition (a HUD toggle, a spell). */
+  static idOf(fx) {
+    const own = fx?.flags?.[EMOTION_SCOPE]?.emotion?.id;
+    if (EMOTIONS[own]) return own;
+    if (!fx || fx.disabled) return null;
+    const st = [...(fx.statuses ?? [])];
+    return EMOTION_ORDER.find(id => st.includes(`tsl-emo-${id}`) || (EMOTIONS[id].condition && st.includes(EMOTIONS[id].condition))) ?? null;
+  }
+
+  /** Someone else's effect — a spell's, an ability's: read, never taken off by the module itself. */
+  static _foreign(fx) {
+    const f = fx?.flags?.[EMOTION_SCOPE]?.emotion;
+    return f ? !!f.foreign : ![...(fx?.statuses ?? [])].some(s => typeof s === "string" && s.startsWith("tsl-emo-"));
+  }
+
+  /**
+   * Who carries their statuses: the one on the map. An unlinked token has its
+   * own copy of the actor, and a status put on from its HUD (or by a spell)
+   * lands on that copy alone — so with exactly one such token of theirs on this
+   * map, that is who they are. Several (five guards), or none: the actor itself.
+   */
+  static _body(actor) {
+    if (!actor || actor.isToken) return actor;
+    const theirs = (globalThis.canvas?.tokens?.placeables ?? []).filter(t => t?.document?.actorLink === false && t.actor && t.actor !== actor && t.actor.id === actor.id);
+    return theirs.length === 1 ? theirs[0].actor : actor;
+  }
+
+  /** Whose spell or ability an effect came from (an actor's id), when the system says so. */
+  static _caster(fx) {
+    const o = fx?.system?.origin;
+    for (const u of [fx?.origin, o?.actor, o?.item, o?.activity, o?.effect, fx?.flags?.core?.originText]) {
+      const m = typeof u === "string" ? u.match(/(?:^|\.)Actor\.([^.]+)/) : null;
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  /** Nothing can make them feel it: the system says they're immune to that condition (Grief to Fear; a construct). */
+  static immune(actor, id) { return TSLEmotions._immuneTo(actor, EMOTIONS[id]?.condition); }
+
+  /** …to one of the system's conditions, by its id. */
+  static _immuneTo(actor, sid) {
+    const t = sid ? TSLEmotions._body(actor)?.system?.traits : null;
+    return !!t && [...(t.conditionImmunities ?? t.ci?.value ?? [])].includes(sid);
+  }
 
   /**
    * One spec as the system's own Active Effect changes, with `mode` +1
@@ -224,7 +297,8 @@ class TSLEmotions {
   static describe(id) {
     const e = EMOTIONS[id];
     const power = e.power ? `<br>${_t("Once per short rest:")} <b>${e.power.label}</b> — ${e.power.text}.` : "";
-    return `<b>${e.theme}</b><br>${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.${power}<br>${_t("For others:")} ${e.opensText}.<br><i>${_t("Drives to:")} <b>${e.drive}</b> — ${e.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`;
+    const same = tslCondition(e.condition) ? `<br>${_t("This is the system's own condition — its rule counts too.")}` : "";
+    return `<b>${e.theme}</b><br>${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.${power}${same}<br>${_t("For others:")} ${e.opensText}.<br><i>${_t("Drives to:")} <b>${e.drive}</b> — ${e.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`;
   }
 
   /**
@@ -235,12 +309,45 @@ class TSLEmotions {
   static effectData(id, { by = null, on = null, used = false } = {}) {
     const e = EMOTIONS[id];
     const sourced = !!TSLEmotions._source(by, on);
+    // The system's own condition, where it is one: its part first, with ours after it.
+    const c = tslCondition(e.condition);
+    const own = c ? tslConditionData(c) : null;
     return {
-      name: e.label, img: e.img, statuses: [TSLEmotions.statusId(id)], ...tslShowIcon(),
-      description: TSLEmotions.describe(id),
-      changes: TSLEmotions.sheetChanges(id, { sight: !sourced }),
+      ...(own?.data ?? { name: e.label, statuses: [`tsl-emo-${id}`] }), img: own?.data.img ?? e.img, ...tslShowIcon(),
+      description: [own?.said, TSLEmotions.describe(id)].filter(Boolean).join("<hr>"),
+      changes: [...(c?.changes ?? []), ...TSLEmotions.sheetChanges(id, { sight: !sourced })],
       flags: { [EMOTION_SCOPE]: { emotion: { id, by, used: !!used, fx: EMOTION_FX_VERSION } } },
     };
+  }
+
+  /**
+   * The system puts its own Frightened on someone — the Token HUD, a spell, an
+   * ability, another module: the same status as ours, so it gets what ours has
+   * (`preCreateActiveEffect`, on the client that makes it: no second write).
+   * A bare toggle is ours from then on. A spell's own effect keeps its life:
+   * `foreign`, with whoever cast it as the one they fear.
+   */
+  static adopt(fx) {
+    if (fx?.parent?.documentName !== "Actor" || fx.flags?.[EMOTION_SCOPE] || fx.disabled || !fx.updateSource) return false;
+    const id = TSLEmotions.idOf(fx);
+    if (!id || !EMOTIONS[id].condition || TSLEmotions.of(fx.parent).some(e => e.id === id)) return false;
+    const c = tslCondition(EMOTIONS[id].condition);
+    const by = TSLEmotions._caster(fx);
+    const bare = !by && [...(fx.statuses ?? [])].length === 1 && (!c?._id || fx.id === c._id);
+    const mine = TSLEmotions.sheetChanges(id, { sight: !TSLEmotions._source(by, fx.parent.id) });
+    const loc = (s) => globalThis.game?.i18n?.localize?.(s ?? "") ?? s ?? "";
+    const patch = {
+      description: [loc(fx.description), TSLEmotions.describe(id)].filter(Boolean).join("<hr>"),
+      flags: { [EMOTION_SCOPE]: { emotion: { id, by, used: false, fx: EMOTION_FX_VERSION, ...(bare ? {} : { foreign: true }) } } },
+    };
+    // v14 keeps the changes in `system`, each with a `type` instead of a `mode`.
+    if (globalThis.CONST?.ACTIVE_EFFECT_SHOW_ICON) {
+      const TYPES = ["custom", "multiply", "add", "downgrade", "upgrade", "override"];
+      const had = foundry.utils.deepClone(fx._source?.system?.changes ?? []);
+      patch.system = { changes: [...had, ...mine.map(({ mode, ...ch }) => ({ ...ch, type: TYPES[mode] }))] };
+    } else patch.changes = [...foundry.utils.deepClone(fx._source?.changes ?? []), ...mine];
+    fx.updateSource(patch);
+    return true;
   }
 
   /** The flaw that waits for sight, as its own silent effect — no status, nothing on the token. */
@@ -255,12 +362,16 @@ class TSLEmotions {
   }
 
   /**
-   * The five emotions on the Token HUD's status palette. A toggle there makes
-   * the very effect the module makes: its sheet changes, its text, its flag.
+   * The emotions on the Token HUD's status palette. A toggle there makes the
+   * very effect the module makes: its sheet changes, its text, its flag. One
+   * that is the system's own condition is there already — no second tile; ours
+   * takes the system's icon, so it looks the same everywhere.
    */
   static registerStatuses() {
     if (!Array.isArray(CONFIG?.statusEffects)) return;
     for (const id of EMOTION_ORDER) {
+      const own = tslCondition(EMOTIONS[id].condition);
+      if (own) { if (own.img) EMOTIONS[id].img = own.img; continue; }
       const sid = TSLEmotions.statusId(id);
       const { statuses: _own, ...data } = TSLEmotions.effectData(id);
       const entry = { id: sid, ...data };
@@ -278,13 +389,16 @@ class TSLEmotions {
    */
   static async sync(actor) {
     const old = [], fresh = [];
-    const emos = (actor?.effects?.contents ?? [...(actor?.effects ?? [])]).filter(fx => EMOTIONS[fx.flags?.[EMOTION_SCOPE]?.emotion?.id]);
+    const emos = (actor?.effects?.contents ?? [...(actor?.effects ?? [])]).filter(fx => EMOTIONS[fx.flags?.[EMOTION_SCOPE]?.emotion?.id] && !TSLEmotions._foreign(fx));
     const keep = emos.at(-1) ?? null;   // effects keep their creation order: the last one is the newest
     for (const fx of emos) {
       const f = fx.flags[EMOTION_SCOPE].emotion;
       if (fx !== keep) { old.push(fx.id); continue; }
       if (f.fx === EMOTION_FX_VERSION) continue;
       old.push(fx.id); fresh.push(TSLEmotions.effectData(f.id, { by: f.by ?? null, on: actor.id, used: !!f.used }));
+      // The same condition toggled by hand beside it, from when they were two: one status now.
+      const twin = fresh[0]._id;
+      if (twin && twin !== fx.id && [...(actor.effects ?? [])].some(x => x.id === twin)) old.push(twin);
     }
     for (const fx of actor?.effects ?? []) {
       const f = fx.flags?.[EMOTION_SCOPE];
@@ -292,23 +406,52 @@ class TSLEmotions {
     }
     if (!old.length) return 0;
     await actor.deleteEmbeddedDocuments("ActiveEffect", old);
-    if (fresh.length) await actor.createEmbeddedDocuments("ActiveEffect", fresh);
+    for (const data of fresh) await TSLEmotions._create(actor, data);
     return old.length;
   }
 
-  /** What they feel — [{ id, by, effectId, used }], from their ActiveEffects (ours or a HUD toggle). */
+  /**
+   * What they feel — [{ id, by, effectId, used, foreign }], from their
+   * ActiveEffects: ours, a HUD toggle, or a spell's (`foreign`).
+   */
   static of(actor) {
     const out = [];
-    for (const fx of actor?.effects ?? []) {
+    for (const fx of TSLEmotions._body(actor)?.effects ?? []) {
+      const id = TSLEmotions.idOf(fx);
+      if (!id) continue;
       const flag = fx.flags?.[EMOTION_SCOPE]?.emotion;
-      let id = flag?.id;
-      if (!id) {
-        const st = [...(fx.statuses ?? [])].find(s => typeof s === "string" && s.startsWith("tsl-emo-"));
-        id = st ? st.slice(8) : null;
-      }
-      if (EMOTIONS[id] && !out.some(o => o.id === id)) out.push({ id, by: flag?.by ?? null, effectId: fx.id, used: !!flag?.used });
+      const one = { id, by: flag?.by ?? null, effectId: fx.id, used: !!flag?.used, foreign: TSLEmotions._foreign(fx) };
+      const at = out.findIndex(o => o.id === id);
+      if (at < 0) out.push(one);
+      else if (out[at].foreign && !one.foreign) out[at] = one;   // two of one kind: ours speaks for both
     }
     return out;
+  }
+
+  /** Put one on; the system's own condition keeps its fixed id. */
+  static async _create(actor, data) {
+    return actor.createEmbeddedDocuments("ActiveEffect", [data], data._id ? { keepId: true } : {});
+  }
+
+  /** Put one on the actor — and on their token's copy, when it was taken off there before and still hides it (`landed` says no). */
+  static async _put(actor, data, landed) {
+    await TSLEmotions._create(actor, data);
+    const body = TSLEmotions._body(actor);
+    if (body !== actor && !landed()) await TSLEmotions._create(body, data);
+  }
+
+  /**
+   * Take these emotions off — from the actor, and from the copy their token
+   * carries. `all: false` leaves a spell's own effect alone (what the module
+   * does by itself: a new emotion, a long rest). Returns how many went.
+   */
+  static async _drop(actor, ids, { all = true } = {}) {
+    let n = 0;
+    for (const holder of new Set([actor, TSLEmotions._body(actor)])) {
+      const gone = [...new Set(ids.flatMap(id => TSLEmotions._effectIds(holder, id, { all })))];
+      if (gone.length) { await holder.deleteEmbeddedDocuments("ActiveEffect", gone); n += gone.length; }
+    }
+    return n;
   }
 
   /** One of their effects by id (a Collection in Foundry, a list elsewhere). */
@@ -317,11 +460,9 @@ class TSLEmotions {
   static has(actor, id) { return TSLEmotions.of(actor).some(e => e.id === id); }
 
   /** Every effect that IS this emotion — ours, a HUD toggle, or its silent part; two can exist if two rolls landed at once. */
-  static _effectIds(actor, id) {
-    const sid = TSLEmotions.statusId(id);
-    return (actor?.effects ?? []).filter(fx => fx.flags?.[EMOTION_SCOPE]?.emotion?.id === id
-      || fx.flags?.[EMOTION_SCOPE]?.emotionPart?.id === id
-      || (!fx.flags?.[EMOTION_SCOPE]?.emotion && [...(fx.statuses ?? [])].includes(sid))).map(fx => fx.id);
+  static _effectIds(actor, id, { all = true } = {}) {
+    return (actor?.effects ?? []).filter(fx => fx.flags?.[EMOTION_SCOPE]?.emotionPart?.id === id
+      || (TSLEmotions.idOf(fx) === id && (all || !TSLEmotions._foreign(fx)))).map(fx => fx.id);
   }
 
   /** Who may put one on someone: the GM, or that character's owner. */
@@ -340,7 +481,9 @@ class TSLEmotions {
 
   /**
    * Make them feel it. One at a time: a new emotion pushes out the one they
-   * carried; the same one again stays as it is. Returns { id, added, replaced }.
+   * carried (never a spell's own effect); the same one again stays as it is.
+   * Someone immune to the system's condition can't feel it. Returns { id,
+   * added, immune, replaced }.
    * GM client, or the actor's owner.
    */
   static async add(actor, id, { by = null } = {}) {
@@ -348,11 +491,16 @@ class TSLEmotions {
     if (!actor || !e) return null;
     const feels = TSLEmotions.of(actor);
     if (feels.some(x => x.id === id)) return { id, added: false, replaced: null };
-    const drop = feels.flatMap(x => TSLEmotions._effectIds(actor, x.id));
-    if (drop.length) await actor.deleteEmbeddedDocuments("ActiveEffect", drop);
-    await actor.createEmbeddedDocuments("ActiveEffect", [TSLEmotions.effectData(id, { by, on: actor.id })]);
-    return { id, added: true, replaced: feels[0]?.id ?? null };
+    if (TSLEmotions.immune(actor, id)) return { id, added: false, immune: true, replaced: null };
+    const out = feels.filter(x => !x.foreign);
+    // …and any copy of this one left on the actor when it was taken off the token alone: its fixed id must be free.
+    await TSLEmotions._drop(actor, [...out.map(x => x.id), id], { all: false });
+    await TSLEmotions._put(actor, TSLEmotions.effectData(id, { by, on: actor.id }), () => TSLEmotions.has(actor, id));
+    return { id, added: true, replaced: out[0]?.id ?? null };
   }
+
+  /** "{name} can't be frightened." — for a card, when an emotion doesn't take. */
+  static immuneLine(actor) { return _t("{name} can't be frightened.", { name: foundry.utils.escapeHTML(actor?.name ?? "") }); }
 
   /** What it does, in one line for a card: "{theme}: {edge}; {flaw}." */
   static effectLine(id) {
@@ -376,9 +524,7 @@ class TSLEmotions {
    * `{ inspired }` says whether it gave one. The GM's client.
    */
   static async clear(actor, id, how = "act") {
-    const ids = TSLEmotions._effectIds(actor, id);
-    if (!ids.length) return false;
-    await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
+    if (!(await TSLEmotions._drop(actor, [id]))) return false;
     const esc = foundry.utils.escapeHTML;
     const friend = how !== "act" ? game.actors.get(how) : null;
     const done = !friend || EMOTIONS[id].comfort;
@@ -396,20 +542,18 @@ class TSLEmotions {
 
   /** Take it off without a word — a correction (no chat line). */
   static async unset(actor, id) {
-    const ids = TSLEmotions._effectIds(actor, id);
-    if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
-    return ids.length > 0;
+    return (await TSLEmotions._drop(actor, [id])) > 0;
   }
 
   /**
    * A long rest: whatever they carry, not acted out, calms down by itself —
-   * no reward. One slim line. The client that took the rest.
+   * no reward (a spell's own effect ends when the spell does). One slim line.
+   * The client that took the rest.
    */
   static async restCalm(actor) {
-    const feels = TSLEmotions.of(actor);
+    const feels = TSLEmotions.of(actor).filter(e => !e.foreign);
     if (!feels.length) return 0;
-    const ids = feels.flatMap(e => TSLEmotions._effectIds(actor, e.id));
-    await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
+    await TSLEmotions._drop(actor, feels.map(e => e.id), { all: false });
     const esc = foundry.utils.escapeHTML;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
@@ -522,7 +666,8 @@ class TSLEmotions {
       await TSLEmotions.unset(actor, id);
       return "removed";
     }
-    await TSLEmotions.add(actor, id, { by });
+    const r = await TSLEmotions.add(actor, id, { by });
+    if (r?.immune) { ui.notifications?.warn?.(TSLEmotions.immuneLine(actor)); return null; }
     const esc = foundry.utils.escapeHTML;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
@@ -563,7 +708,71 @@ class TSLEmotions {
       if (EMOTIONS[e.id]?.opens !== approach) continue;
       return e.id;
     }
-    return null;
+    return TSLEmotions.charmed(tgt, src) ? "charmed" : null;
+  }
+
+  /**
+   * Charmed — the system's own condition: D&D gives whoever charmed them
+   * advantage on every check to deal with them, so every way of talking opens.
+   * Cast by someone the system names: theirs alone. Put on by hand, it has no
+   * name on it: whoever talks to them. `src` null: is anyone's charm on them.
+   */
+  static charmed(tgt, src = null) { return TSLEmotions.charms(tgt).some(c => !c.by || !src || c.by === src.id); }
+
+  /** Every Charmed on them — [{ by, ours }]: who did it (null — put on by hand), and whether a Seduce of ours left it. */
+  static charms(actor) {
+    return [...(TSLEmotions._body(actor)?.effects ?? [])].filter(TSLEmotions._isCharm).map(fx => {
+      const ours = fx.flags?.[EMOTION_SCOPE]?.charm;
+      return { by: ours?.by ?? TSLEmotions._caster(fx), ours: !!ours };
+    });
+  }
+  static _isCharm(fx) { return !fx.disabled && [...(fx.statuses ?? [])].includes("charmed"); }
+
+  /**
+   * A Seduce that worked: they're Charmed by `src` — the system's own
+   * condition, with whose charm it is. The last one who charmed them that way
+   * holds it; a spell's, or one the GM put on by hand, is left as it is. It
+   * ends when the GM says so (`uncharm`, or the system's own HUD): the
+   * charmer or a friend harmed them. Returns { added, immune }, or null.
+   * GM client.
+   */
+  static async charm(actor, src) {
+    const c = tslCondition("charmed");
+    if (!c || !actor || !src) return null;
+    if (TSLEmotions._immuneTo(actor, "charmed")) return { added: false, immune: true };
+    const on = TSLEmotions.charms(actor);
+    if (on.some(x => !x.by || x.by === src.id)) return { added: false };
+    await TSLEmotions.uncharm(actor, { all: false });
+    const { data, said } = tslConditionData(c);
+    await TSLEmotions._put(actor, {
+      ...data, ...tslShowIcon(), changes: [...(c.changes ?? [])],
+      description: [said, TSLEmotions.charmText(src.name)].filter(Boolean).join("<hr>"),
+      flags: { [EMOTION_SCOPE]: { charm: { by: src.id } } },
+    }, () => TSLEmotions.charms(actor).some(x => x.by === src.id));
+    return { added: true };
+  }
+
+  /** Take Charmed off, wherever they carry it. `all: false` — only what a Seduce of ours left. */
+  static async uncharm(actor, { all = true } = {}) {
+    let n = 0;
+    for (const holder of new Set([actor, TSLEmotions._body(actor)])) {
+      const gone = [...(holder?.effects ?? [])].filter(fx => TSLEmotions._isCharm(fx) && (all || fx.flags?.[EMOTION_SCOPE]?.charm)).map(fx => fx.id);
+      if (gone.length) { await holder.deleteEmbeddedDocuments("ActiveEffect", gone); n += gone.length; }
+    }
+    return n;
+  }
+
+  /** What our Charmed says, on the effect and in a tooltip. */
+  static charmText(name) {
+    return _t("Whoever charmed them ({name}) talks to them with advantage, whatever the way — and they won't turn on that one. It ends when {name} or a friend harms them: the GM takes it off.", { name: foundry.utils.escapeHTML(name ?? "") });
+  }
+
+  /** What opens a way, by name: an emotion — or the system's Charmed (on `tgt`: with who charmed them). */
+  static openerLabel(id, tgt = null) {
+    if (EMOTIONS[id]) return EMOTIONS[id].label;
+    if (id !== "charmed") return "";
+    const who = tgt ? TSLEmotions.charms(tgt).map(c => game.actors.get(c.by)?.name).filter(Boolean) : [];
+    return _t("Charmed") + (who.length ? ` (${who.join(", ")})` : "");
   }
 
   /**

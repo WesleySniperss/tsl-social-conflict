@@ -294,9 +294,11 @@ class SocialFencingApp extends _SocialAppBase {
         <span class="tsl-state-near-label"><i class="fas fa-link"></i> ${_t("Close by")}</span>
         ${near.length ? near.map(w => TSLBondNear.chipHTML(w)).join("") : `<span class="tsl-state-none">${_t("no one they're bonded with")}</span>`}
       </div>` : "";
+    const charm = this._charmTag(a);
     return `<section class="tsl-sec tsl-state-sec">
       <div class="tsl-sec-head"><span class="tsl-sec-title"><i class="fas fa-heart-pulse"></i> ${_t("What weighs on them")}</span></div>
       ${this._emotionGrid(a)}
+      ${charm ? `<div class="tsl-state-tags">${charm}</div>` : ""}
       ${nearRow}
     </section>`;
   }
@@ -1016,7 +1018,6 @@ class SocialFencingApp extends _SocialAppBase {
   _emotionTags(actor, { canClear = false, effects = null, compact = false } = {}) {
     const esc = foundry.utils.escapeHTML;
     const emos = TSLEmotions.of(actor);
-    if (!emos.length) return "";
     const tags = emos.map(e => {
       const d = EMOTIONS[e.id];
       const by = game.actors.get(e.by)?.name;
@@ -1028,7 +1029,18 @@ class SocialFencingApp extends _SocialAppBase {
         ? ` <small class="tsl-emo-eff">${esc(eff)}</small>` : ""}${canClear
         ? `<button type="button" class="tsl-emo-x" data-emo-clear="${actor.id}" data-emo="${e.id}" aria-label="${esc(_t("Let it go"))}" data-tooltip="${esc(game.user.isGM ? _t("Let it go — acted out (Inspiration), calmed, or a mistake") : _t("Acted it out? The GM confirms — Inspiration"))}">×</button>` : ""}</span>`;
     }).join("");
-    return tags;
+    return tags + this._charmTag(actor);
+  }
+
+  /** An NPC under the system's Charmed, and whose charm it is: it counts in every talk with them. The GM's × takes it off. */
+  _charmTag(actor) {
+    if (SocialArchetypeManager.isPC(actor) || !TSLEmotions.charmed(actor)) return "";
+    const esc = foundry.utils.escapeHTML;
+    const who = TSLEmotions.charms(actor).map(c => game.actors.get(c.by)?.name).filter(Boolean).join(", ");
+    const tip = who ? TSLEmotions.charmText(who) : _t("Whoever talks to them rolls with advantage, whatever the way.");
+    const img = CONFIG.statusEffects?.find?.(s => s.id === "charmed")?.img;
+    return `<span class="tsl-emo" style="--c:${APPROACHES.heart.color}" data-tooltip="${esc(tip)}">${img ? `<img src="${img}" alt="">` : `<i class="fas fa-heart"></i>`} ${esc(TSLEmotions.openerLabel("charmed", actor))}${game.user.isGM
+      ? `<button type="button" class="tsl-emo-x" data-charm-clear="${actor.id}" aria-label="${esc(_t("Take it off"))}" data-tooltip="${esc(_t("Take it off — they were harmed, or it has passed"))}">×</button>` : ""}</span>`;
   }
 
   /** What the speaker is doing: asking, intimidating, lying or reading — from the maneuver picked, or else the button pressed. */
@@ -1105,10 +1117,11 @@ class SocialFencingApp extends _SocialAppBase {
       const down = said === "wall" ? opened : null;
       const open = !down && said !== "key" && said !== "wall" ? opened : null;
       const rel = down ? "plain" : open ? "key" : said;
-      const html = down ? `<i class="fas fa-door-open"></i> ${_t("their wall — but they're {emotion}: a normal roll", { emotion: esc(EMOTIONS[down].label) })}`
-        : open ? `<i class="fas fa-door-open"></i> ${_t("they're {emotion} — advantage", { emotion: esc(EMOTIONS[open].label) })}`
+      const html = down && guess ? `<i class="fas fa-pencil"></i> ${_t("your guess: their wall — but they're {emotion}: a normal roll?", { emotion: esc(TSLEmotions.openerLabel(down)) })}`
+        : down ? `<i class="fas fa-door-open"></i> ${_t("their wall — but they're {emotion}: a normal roll", { emotion: esc(TSLEmotions.openerLabel(down)) })}`
+        : open ? `<i class="fas fa-door-open"></i> ${_t("they're {emotion} — advantage", { emotion: esc(TSLEmotions.openerLabel(open)) })}`
         : guess ? guessRels[guess] : rels[rel];
-      return { rel, html, cls: `tsl-ap--${rel}${guess && !open && !down ? " tsl-ap--guess" : ""}` };
+      return { rel, html, cls: `tsl-ap--${rel}${guess && !open ? " tsl-ap--guess" : ""}` };
     };
 
     // How your words came at them: the ways that fit what you're doing — and how this person is known to take each.
@@ -1211,14 +1224,14 @@ class SocialFencingApp extends _SocialAppBase {
       const dcMods = pv.dcMods.map(m => ` ${m.value >= 0 ? "+" : "−"}${Math.abs(m.value)} ${esc(m.label)}`).join("");
       // Why the roll has advantage or disadvantage: their key or wall, an emotion on them — and what the speaker carries.
       const skillName = SKILL_LABELS[pv.skill] ?? pv.skill;
-      const whyAdv = [c.rel === "key" ? _t("their key") : null, c.open ? _t("they're {emotion}", { emotion: EMOTIONS[c.open].label }) : null,
+      const whyAdv = [c.rel === "key" ? _t("their key") : null, c.open ? _t("they're {emotion}", { emotion: TSLEmotions.openerLabel(c.open) }) : null,
         ...c.emo.adv.map(l => _t("{skill}: {from}", { skill: skillName, from: l }))].filter(Boolean);
       const whyDis = [c.rel === "wall" ? (pv.backed ? _t("their wall, and {skill} doesn't help", { skill: SKILL_LABELS[pv.support] ?? pv.support }) : _t("their wall")) : null,
         ...c.emo.dis.map(l => _t("{skill}: {from}", { skill: skillName, from: l }))].filter(Boolean);
       const rollMode = c.cancel ? _t("a normal roll — advantage ({adv}) and disadvantage ({dis}) cancel out", { adv: whyAdv.join(", "), dis: whyDis.join(", ") })
         : c.mode === "adv" ? _t("with advantage — {why}", { why: whyAdv.join(", ") })
         : c.mode === "dis" ? _t("with disadvantage — {why}", { why: whyDis.join(", ") })
-        : c.down ? _t("a normal roll — they're {emotion}: it cancels their wall", { emotion: EMOTIONS[c.down].label }) : "";
+        : c.down ? _t("a normal roll — they're {emotion}: it cancels their wall", { emotion: TSLEmotions.openerLabel(c.down) }) : "";
       const theory = c.guessed ? ` <span class="tsl-math-guess"><i class="fas fa-pencil"></i> ${_t("if your guess is right")}</span>` : "";
       picked = `<div class="tsl-pick" style="--c:${color}">
         <div class="tsl-pick-title"><b>${esc(tech.label)}</b> — ${esc(lineOf(tech))} <span class="tsl-pick-skills">· ${skillsOf(tech, pv)}</span></div>
@@ -1329,7 +1342,7 @@ class SocialFencingApp extends _SocialAppBase {
       const a = APPROACHES[id];
       const rel = arch.key === id ? "key" : arch.wall === id ? "wall" : "plain";
       const now = rel === "key" ? null : TSLEmotions.opening(null, npc, id);
-      const feeling = now ? { emotion: esc(EMOTIONS[now].label) } : null;
+      const feeling = now ? { emotion: esc(TSLEmotions.openerLabel(now, npc)) } : null;
       const tag = rel === "key" ? `<i class="fas fa-key"></i> ${_t("their key — advantage")}`
         : now ? `<i class="fas fa-door-open"></i> ${rel === "wall" ? _t("a normal roll — they're {emotion}: it cancels their wall", feeling) : _t("advantage — they're {emotion}", feeling)}`
         : rel === "wall" ? `<i class="fas fa-door-closed"></i> ${_t("their wall — disadvantage")}` : _t("a normal roll");
@@ -1578,6 +1591,7 @@ class SocialFencingApp extends _SocialAppBase {
           ["fa-bolt", _t("It comes rarely"), _t("Only at a big moment: a bad miss (5 under, or a 1) — the one you faced hits back with their nature's emotion; an all-in or a Provoke that misses; a no before witnesses (Ashamed); a win against someone close (Guilty); an NPC's move you refuse. Or the GM marks it, when the words truly land. A plain miss leaves none.")],
           ["fa-heart", _t("One at a time"), _t("A new emotion pushes out the one before; the same one again simply stays. On the sheet it works by itself — in a talk and in a fight: a talk rolls a skill, and the skill carries it. Its power, if it has one, is a button under the tiles — once per short rest.")],
           ["fa-door-open", _t("Others can play on it"), _t("Whoever comes at someone the way their emotion opens rolls with <b>advantage</b> — Pressure on Anger and Fear, Heart on Guilt and Shame, Reason on Grief. Against their wall the two cancel out: a normal roll.")],
+          ["fa-link", _t("Two are the system's own"), _t("<b>Frightened</b> is one status, the system's: put it on from the token or from here, it's the same. A spell's Frightened counts too, and it ends when the spell does. <b>Charmed</b> counts in a talk as well: whoever charmed them rolls every way of talking with advantage. A Blackmail that works leaves them Frightened; a Seduce, Charmed — until you or a friend harms them: the GM takes it off.")],
           ["fa-masks-theater", _t("Do what it drives you to"), _t("Outburst, Escape, Atonement, Support, Mourning — the last column. Do it in the scene; the GM says it's done: it goes, and you take <b>Inspiration</b>. Shame and Grief are done when someone close stands by you — a friend's comfort counts. A player can't just switch it off — click it, and the GM gets a card to confirm.")],
           ["fa-bed", _t("Or a long rest calms it"), _t("Not done, it goes by itself after a long rest — with no reward.")],
         ])}
@@ -1815,6 +1829,12 @@ class SocialFencingApp extends _SocialAppBase {
       const actor = game.actors.get(n.dataset.emoClear);
       if (!actor || !(game.user.isGM || actor.isOwner)) return;
       await this._letGo(actor, n.dataset.emo);
+      this.render(false);
+    });
+    on("[data-charm-clear]", "click", async (_e, n) => {
+      if (!game.user.isGM) return;
+      n.disabled = true;
+      await TSLEmotions.uncharm(game.actors.get(n.dataset.charmClear) ?? this._actor);
       this.render(false);
     });
     on("[data-t-clear-result]", "click", () => { this._tResult = null; this.render(false); });
