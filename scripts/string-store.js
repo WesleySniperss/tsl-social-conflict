@@ -329,7 +329,7 @@ class TSLStringStore {
       if (isA5e) a5e("attacks", tally.attack, {
         attackTypes: ["meleeWeaponAttack", "rangedWeaponAttack", "meleeSpellAttack", "rangedSpellAttack"],
         spellLevels: [], requiresProficiency: false });
-      else { num("system.bonuses.mwak.attack", tally.attack); num("system.bonuses.rwak.attack", tally.attack); }
+      else for (const k of ["mwak", "rwak", "msak", "rsak"]) num(`system.bonuses.${k}.attack`, tally.attack);   // weapons and spells alike
     }
     return out;
   }

@@ -605,7 +605,7 @@
 
 .tsl-sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tsl-fencing .tsl-size {
-  width: 100%; height: 42px; margin: 0; padding: 2px 4px; box-shadow: none; cursor: pointer;
+  width: 100%; height: auto; min-height: 42px; margin: 0; padding: 5px 4px; box-shadow: none; cursor: pointer; line-height: 1.25; white-space: normal;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   background: rgba(0, 0, 0, 0.25); color: var(--tsl-soft); border: 1px solid var(--tsl-border2); border-radius: 7px;
 }
@@ -890,7 +890,21 @@ span.tsl-viz-public { font-size: 11px; padding: 2px 8px; border-radius: 10px; bo
 .tsl-take-ap small i { color: inherit; }
 .tsl-take--key .tsl-take-ap small { color: var(--tsl-good); }
 .tsl-take--wall .tsl-take-ap small { color: #f0a59d; }
+.tsl-take--open .tsl-take-ap small { color: var(--tsl-good); }
+.tsl-take--wall.tsl-take--open .tsl-take-ap small { color: var(--tsl-soft); }
 .tsl-plan { margin-bottom: 6px; }
+/* the eye beside a fact: lit — the party knows it; a click marks it */
+.tsl-fencing .tsl-eye {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 24px; height: 20px; min-height: 0; margin: 0; padding: 0; box-shadow: none; cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--tsl-dim); font-size: 11.5px; line-height: 1;
+}
+.tsl-fencing .tsl-eye i { margin: 0; color: inherit; font-size: inherit; }
+.tsl-fencing .tsl-eye.on { color: var(--tsl-sway); }
+.tsl-fencing .tsl-eye:hover:not(:disabled) { border-color: var(--tsl-border2); color: var(--tsl-text); }
+.tsl-fencing .tsl-eye:disabled { cursor: default; opacity: 1; }
+.tsl-eye-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; font-size: 12px; color: var(--tsl-dim); }
+.tsl-eye-key .fa-eye { color: var(--tsl-sway); }
 .tsl-feels { display: flex; flex-wrap: wrap; gap: 5px; }
 .tsl-feel-pcs { display: flex; flex-direction: column; gap: 4px; }
 .tsl-feel-pc { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--tsl-soft); }

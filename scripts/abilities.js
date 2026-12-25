@@ -11,6 +11,9 @@
  *     answer — give in (D&D Inspiration) or refuse and pay for it; or, for a
  *     deadline, the GM says how it ended. Whoever holds a String on that NPC
  *     can answer with it instead: Quits — both burn, nothing happens.
+ *   • when a roll would give them a second String on the same character — they
+ *     can't hold two, so the GM is asked at once whether they use the one they
+ *     have (promptPull): leaning on the same person again and again costs.
  * An NPC takes a String on a character when that character loses a roll to
  * them (and when a win costs one: Pressure, Blackmail, a Seduce, a price that is a debt).
  * One at a time. Inspired by Thirsty Sword Lesbians — its GM moves for each
@@ -99,7 +102,7 @@ const NPC_ABILITIES = {
       text: "They remind you what they've given up for you — and ask one thing.",
       outcomes: [
         { id: "yes", by: "pc", label: "Do it", result: "{pc} does it — and takes Inspiration.", fx: ["inspire"] },
-        { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Guilty — and it lasts until {pc} does something for them.", fx: [{ emotion: "guilty" }] },
+        { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Guilty — until {pc} makes it up to them, or a long rest.", fx: [{ emotion: "guilty" }] },
       ] },
     { id: "need-you", when: "beyond", name: "I can't do without you",
       text: "At the worst moment — before something that matters to you — they're in trouble and call for you.",
@@ -373,6 +376,35 @@ class TSLAbilities {
         close: () => resolve(false),
       }, tslDialogOptions()).render(true);
     });
+  }
+
+  /**
+   * A roll would give them a second String on this character, and they hold one
+   * already: rather than burn for nothing, it asks the GM whether they use the
+   * one they have — one of their nature's two moves, or not now. Nothing is
+   * asked while an earlier move still waits for its answer.
+   */
+  static async promptPull(npc, pc) {
+    if (!game.user.isGM || !npc || !pc) return null;
+    const moves = TSLAbilities.of(npc).nature;
+    if (!moves.length || !TSLStringStore.countOn(npc.id, pc.id) || TSLAbilities.pending(npc.id, pc.id)) return null;
+    const esc = foundry.utils.escapeHTML;
+    const pick = await new Promise(resolve => {
+      const buttons = {};
+      for (const ab of moves) buttons[ab.id] = { label: esc(ab.name), callback: () => resolve(ab.id) };
+      buttons.later = { label: _t("Not now"), callback: () => resolve(null) };
+      new Dialog({
+        title: _t("{npc} holds a String on {pc}", { npc: npc.name, pc: pc.name }),
+        content: `<div class="tsl-dlg">
+          <p>${_t("{npc} would take a String on {pc} — but already holds one, and there's never two. Use it now?", { npc: esc(npc.name), pc: esc(pc.name) })}</p>
+          ${moves.map(ab => `<p><b>«${esc(ab.name)}»</b> <small>${esc(_t(ABILITY_WHEN[ab.when] ?? ""))}</small><br>${esc(ab.text)}</p>`).join("")}
+          <p class="notes">${_t("The answer is given on a chat card.")}</p></div>`,
+        buttons,
+        default: "later",
+        close: () => resolve(null),
+      }, tslDialogOptions()).render(true);
+    });
+    return pick ? TSLAbilities.use(npc, pc, pick) : null;
   }
 
   /** Wire a card's buttons — each user sees only the answers that are theirs to give. */

@@ -470,15 +470,18 @@ class SocialFencingApp extends _SocialAppBase {
     const name = esc(this._actor.name);
     const READ_COLOR = "#d9b46a";
     const sign = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(n)}`;
+    // An expertise die (a5e) counts for its average when they're ranked, and shows as a die.
+    const worth = (m) => m.total + (m.die ? (m.die + 1) / 2 : 0);
+    const bonus = (m) => `${sign(m.total)}${m.die ? ` +d${m.die}` : ""}`;
     const mine = TECHNIQUE_ORDER.map(id => {
       const t = TECHNIQUES[id];
       const skill = TSLTalk.bestSkill(this._actor, t.skills);
       const support = t.skills.find(k => k !== skill) ?? null;
       const backed = !!support && TSLTalk.proficient(this._actor, support);
       const lean = t.approach ? SocialArchetypeManager.leaningMod(this._actor, t.approach) : 0;
-      return { t, skill, support, backed, lean, total: TSLTalk.skillMod(this._actor, skill) + (backed ? TSLTalk.profBonus(this._actor) : 0) + lean };
-    }).sort((x, y) => y.total - x.total);
-    const top = mine[0]?.total ?? 0;
+      return { t, skill, support, backed, lean, die: TSLTalk.expertiseDie(this._actor, skill), total: TSLTalk.skillMod(this._actor, skill) + (backed ? TSLTalk.profBonus(this._actor) : 0) + lean };
+    }).sort((x, y) => worth(y) - worth(x));
+    const top = mine[0] ? worth(mine[0]) : 0;
     // Compact (the user, 2026-11-29: «який сенс показувати в профілі великий список твоїх плюсів до усього?
     // хоча б прикрити… або зробити меншим»): folded by default — the best three in its heading; open, a grid
     // of maneuver and bonus, with the skills behind each one's tooltip.
@@ -486,12 +489,12 @@ class SocialFencingApp extends _SocialAppBase {
       const ap = APPROACHES[m.t.approach];
       const skills = `${SKILL_LABELS[m.skill] ?? m.skill}${m.support ? ` + ${SKILL_LABELS[m.support] ?? m.support}${m.backed ? ` (${_t("Trained — it backs the roll: +{n}", { n: TSLTalk.profBonus(this._actor) })})` : ""}` : ""}`;
       const lean = m.lean ? `<br>${m.lean > 0 ? _t("{approach} leaning", { approach: ap.label }) : _t("no {approach} leaning — foreign ground", { approach: ap.label })} ${m.lean > 0 ? "+" : "−"}${Math.abs(m.lean)}` : "";
-      return `<span class="tsl-mine-row ${m.total >= top - 1 ? "tsl-mine-row--best" : ""}" style="--c:${ap?.color ?? m.t.color ?? READ_COLOR}"
+      return `<span class="tsl-mine-row ${worth(m) >= top - 1 ? "tsl-mine-row--best" : ""}" style="--c:${ap?.color ?? m.t.color ?? READ_COLOR}"
         data-tooltip="${esc(`<b>${m.t.label}</b> — ${m.t.line}.<br>${skills}${lean}`)}">
         <span class="tsl-mine-name"><i class="fas ${ap?.icon ?? m.t.icon ?? "fa-eye"}"></i> ${esc(m.t.label)}</span>
-        <span class="tsl-mine-bonus">${sign(m.total)}</span></span>`;
+        <span class="tsl-mine-bonus">${bonus(m)}</span></span>`;
     };
-    const best = mine.slice(0, 3).map(m => `<span class="tsl-mine-top-item">${esc(m.t.label)} <b>${sign(m.total)}</b></span>`).join("");
+    const best = mine.slice(0, 3).map(m => `<span class="tsl-mine-top-item">${esc(m.t.label)} <b>${bonus(m)}</b></span>`).join("");
     return `
       ${this._leaningsSection(ctx)}
       <details class="tsl-sec tsl-mine-sec" data-mine-details ${this._mineOpen ? "open" : ""}>
@@ -559,7 +562,7 @@ class SocialFencingApp extends _SocialAppBase {
       <section class="tsl-sec">
         <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Dossier")}</span></div>
         ${points}
-        <p class="tsl-note tsl-help">${_t("Leave a field empty and their nature answers for it: a Read then shows the players one of its twenty standard lines for that question. Write your own, and you play it yourself.")}</p>
+        <p class="tsl-note tsl-help">${_t("Leave a field empty and their nature answers for it: a Read then shows the players one of its twenty standard lines for that question. Write your own, and the Read tells them that instead.")}</p>
       </section>
       <section class="tsl-sec">
         <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Agenda")}</span><span class="tsl-gm-tag">GM</span></div>
@@ -862,7 +865,8 @@ class SocialFencingApp extends _SocialAppBase {
     const unknown = isGM ? [] : asked.filter(q => !known[q]);
     const more = !unknown.length ? "" : `<div class="tsl-know-more">${_t("Not known yet:")} ${unknown.map(q =>
       `<span data-tooltip="${esc(READ_QUESTIONS[q].label)}">${esc(READ_QUESTIONS[q].short.toLowerCase())}</span>`).join(", ")}. ${_t("Watch how they take your words — or read them.")}</div>`;
-    const know = rows || more ? `<div class="tsl-know-wrap">${rows ? `<div class="tsl-know-head">${_t("What the party knows")}</div><div class="tsl-know">${rows}</div>` : ""}${more}</div>` : "";
+    // On the NPC's own tab "Playing them" says it all, once — with what the party knows marked there.
+    const know = ctx.speaker && (rows || more) ? `<div class="tsl-know-wrap">${rows ? `<div class="tsl-know-head">${_t("What the party knows")}</div><div class="tsl-know">${rows}</div>` : ""}${more}</div>` : "";
     // In a character's Talk — the GM's too: alone at the table, the GM is the player (on an NPC's own tab the signs have their own section).
     const deduce = ctx.speaker ? this._deduceHTML(npc, { named, canGuess: true }) : "";
 
@@ -886,7 +890,7 @@ class SocialFencingApp extends _SocialAppBase {
       ${know}
       ${deduce}
       ${lied}
-      ${this._emotionRow(npc, { label: _t("Feeling"), canClear: isGM, effects: "theirs" })}
+      ${sp ? this._emotionRow(npc, { label: _t("Feeling"), canClear: isGM, effects: "theirs" }) : ""}
       ${arch && named && !isGM ? `<details class="tsl-x-card-open"><summary>${_t("Their nature")}</summary>${this._archetypeCard(arch)}</details>` : ""}
     </section>`;
   }
@@ -1055,7 +1059,7 @@ class SocialFencingApp extends _SocialAppBase {
     // A lie isn't a way of coming at them: it's told in one.
     const lieWay = { pressure: _t("a threat you can't back up"), heart: _t("feelings you don't have"), reason: _t("proof that isn't, a promise you won't keep") };
     const lineOf = (t) => t.anyWay ? (lieWay[ap] ?? t.line) : t.line;
-    const pct = (c) => `${Math.round(c.p * 100)}%`;
+    const pct = (c) => `${Math.max(1, Math.min(99, Math.round(c.p * 100)))}%`;   // a 1 always misses, a 20 always hits
     // All in is never locked: what you hold over them, or what they long for, may have come from
     // anyone — the table knows, the module needn't (the user, 2026-11-13). When nothing of it is on
     // record the form says so, and what the record would add.
@@ -1236,7 +1240,7 @@ class SocialFencingApp extends _SocialAppBase {
         <button type="button" class="tsl-roll" data-t-roll ${pv.blocked ? "disabled" : ""} style="--c:${color}">
           <i class="fas fa-dice-d20"></i> ${_t("Roll — {technique}", { technique: esc(tech.label) })} <span class="tsl-roll-odds">${pct(c)}${c.guessed ? "?" : ""}</span></button>
         <div class="tsl-x-math">
-          <span class="tsl-math-die">d20</span>${math}
+          <span class="tsl-math-die">d20</span>${math}${pv.die ? `<span class="tsl-math-part">+d${pv.die} ${_t("expertise die")}</span>` : ""}
           <span class="tsl-math-vs" data-tooltip="${esc(_t("10 + their proficiency + the better of WIS / INT = {base}", { base: pv.dcBase }) + dcMods)}">${_t("vs DC {dc}", { dc: pv.dc })}</span>
           ${rollMode ? `<span class="tsl-math-mode ${c.mode === "dis" ? "tsl-math-mode--dis" : ""}">${rollMode}${theory}</span>` : ""}
         </div>
@@ -1302,29 +1306,39 @@ class SocialFencingApp extends _SocialAppBase {
     const lies = TSLTalk.lies(npc);
     // What they're after in this talk, and where it stops — the two things to keep in mind while playing them.
     const notes = SocialArchetypeManager.getCharacterNotes(npc);
+    // Each fact stands here once, with an eye beside it: lit — the party knows it; a click marks what came out
+    // in the talk (no roll). A named nature's card is known as a whole — nothing to mark there.
+    const known = SocialArchetypeManager.getKnown(npc);
+    const named = SocialArchetypeManager.isRevealed(npc);
+    const eye = (q) => {
+      const carded = named && !PERSONAL_FACTS.includes(q);
+      return `<button type="button" class="tsl-eye ${known[q] ? "on" : ""}" data-known="${q}" aria-pressed="${!!known[q]}" aria-label="${esc(READ_QUESTIONS[q].short)}" ${carded ? "disabled" : ""}
+        data-tooltip="${esc(`${READ_QUESTIONS[q].label}<br>${known[q] ? _t("The party knows.") : _t("Hidden from the party.")}${carded ? "" : ` ${_t("Click to toggle.")}`}`)}"><i class="fas ${known[q] ? "fa-eye" : "fa-eye-slash"}"></i></button>`;
+    };
     // What they want and fear: the GM's own words — or, with none, their nature's (what a Read will show).
-    const drive = (label, own, std) => own || std ? `<span>${label}</span><span>${esc(own || std)}${own ? "" : ` <i>${_t("(their nature's own — the dossier says nothing)")}</i>`}</span>` : "";
+    const drive = (q, label, own, std) => own || std ? `<span>${label} ${eye(q)}</span><span>${esc(own || std)}${own ? "" : ` <i>${_t("(their nature's own — the dossier says nothing)")}</i>`}</span>` : "";
     const plan = [
       notes.intent ? `<span>${_t("Agenda")}</span><span>${esc(notes.intent)}</span>` : "",
-      drive(_t("Desire"), notes.points.desire, arch?.craves),
-      drive(_t("Fear"), notes.points.fear, arch?.dreads),
+      drive("desire", _t("Desire"), notes.points.desire, arch?.craves),
+      drive("fear", _t("Fear"), notes.points.fear, arch?.dreads),
       notes.points.line ? `<span>${_t("Their Line")}</span><span>${esc(notes.points.line)} <i>${_t("(an ask that crosses it is refused — no roll)")}</i></span>` : "",
     ].join("");
-    // How they take each approach — what to act out, so the table can read them.
+    // How they take each approach — what to act out, so the table can read them. What they feel right now
+    // counts here too: an emotion that opens a way gives advantage on it, or cancels their wall.
     const takes = !arch ? "" : APPROACH_ORDER.map(id => {
       const a = APPROACHES[id];
       const rel = arch.key === id ? "key" : arch.wall === id ? "wall" : "plain";
+      const now = rel === "key" ? null : TSLEmotions.opening(null, npc, id);
+      const feeling = now ? { emotion: esc(EMOTIONS[now].label) } : null;
       const tag = rel === "key" ? `<i class="fas fa-key"></i> ${_t("their key — advantage")}`
+        : now ? `<i class="fas fa-door-open"></i> ${rel === "wall" ? _t("a normal roll — they're {emotion}: it cancels their wall", feeling) : _t("advantage — they're {emotion}", feeling)}`
         : rel === "wall" ? `<i class="fas fa-door-closed"></i> ${_t("their wall — disadvantage")}` : _t("a normal roll");
       const text = rel === "key" ? esc(arch.keyText) : rel === "wall" ? esc(arch.wallText)
         : _t("Neither opens nor closes them — they weigh it like anyone would.");
-      return `<div class="tsl-take tsl-take--${rel}" style="--c:${a.color}">
-        <span class="tsl-take-ap"><span><i class="fas ${a.icon}"></i> ${esc(a.label)}</span><small>${tag}</small></span><span>${text}</span></div>`;
+      return `<div class="tsl-take tsl-take--${rel}${now ? " tsl-take--open" : ""}" style="--c:${a.color}">
+        <span class="tsl-take-ap"><span><i class="fas ${a.icon}"></i> ${esc(a.label)}${rel === "plain" ? "" : ` ${eye(rel)}`}</span><small>${tag}</small></span><span>${text}</span></div>`;
     }).join("");
-    // What the talk did — marked as it happens: what came out, what the words left on them.
-    const known = SocialArchetypeManager.getKnown(npc);
-    const chips = READ_ORDER.map(q => `<button type="button" class="tsl-known ${known[q] ? "on" : ""}" data-known="${q}"
-        data-tooltip="${esc(`${READ_QUESTIONS[q].label}<br>${known[q] ? _t("The party knows.") : _t("Hidden from the party.")} ${_t("Click to toggle.")}`)}">${esc(READ_QUESTIONS[q].short)}</button>`).join("");
+    // What the talk did — marked as it happens: what the words left on them.
     const feels = TSLEmotions.of(npc);
     // What an emotion is, for the GM's tooltip: what it gives, takes and opens — and how it goes. One at a time.
     const about = (d, opens) => `<b>${d.label}</b> — ${d.theme}<br>${_t("Gives:")} ${d.edgeText}.<br>${_t("Takes:")} ${d.flawText}.${opens ? `<br>${d.opensText}.` : ""}<br><i>${_t("Drives to:")} <b>${d.drive}</b> — ${d.clear}</i><br>${_t("Rarely — when the words truly land. It pushes out the one before.")}`;
@@ -1346,20 +1360,19 @@ class SocialFencingApp extends _SocialAppBase {
       ${this._personPanel(npc, { isGM: true })}
       <section class="tsl-sec">
         <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Playing them")}</span><span class="tsl-gm-tag">GM</span></div>
+        ${plan.includes("data-known") || arch ? `<div class="tsl-eye-key"><span><i class="fas fa-eye"></i> ${_t("the party knows")}</span><span><i class="fas fa-eye-slash"></i> ${_t("hidden from them")}</span><span>${_t("It came out in the talk — click the eye.")}</span></div>` : ""}
         ${plan ? `<div class="tsl-arch-grid tsl-cheat tsl-plan">${plan}</div>` : ""}
         ${arch ? `<div class="tsl-takes">${takes}</div>
         <div class="tsl-arch-grid tsl-cheat">
-          <span>${_t("Yes, but")}</span><span>${esc(arch.price.text)}${arch.price.string ? ` <i>${_t("(a String on the asker)")}</i>` : ""}</span>
+          <span>${_t("Yes, but")} ${eye("price")}</span><span>${esc(arch.price.text)}${arch.price.string ? ` <i>${_t("(a String on the asker)")}</i>` : ""}</span>
           <span>${_t("A miss")}</span><span>${esc(arch.press)} <i>${_t("A bad miss — or an all-in or a Provoke that misses — leaves the speaker <b>{emotion}</b>.", { emotion: esc(EMOTIONS[arch.hurts]?.label ?? _t("shaken")) })}</i></span>
-          <span>${_t("Before witnesses")}</span><span>${tslAudienceText(arch.audience ?? 0)} — ${esc(arch.audienceWhy ?? "")}</span>
+          <span>${_t("Before witnesses")} ${eye("audience")}</span><span>${tslAudienceText(arch.audience ?? 0)} — ${esc(arch.audienceWhy ?? "")}</span>
         </div>` : `<p class="tsl-note">${_t("No nature set — pick one in Profile, and this becomes your cheat sheet.")}</p>`}
         <p class="tsl-note tsl-help">${_t("Play them live: let each approach land the way it's written here — the table reads them from it. Call for a roll only when they're unwilling and it matters: usually once, when the ask is made; a Read when the talk can't show it. After a miss, whether they'll hear the same thing again is yours to say. What they hold on the characters powers their moves — below.")}</p>
       </section>
       ${this._signsSection(npc)}
       <section class="tsl-sec">
         <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("From the talk")}</span><span class="tsl-gm-tag">GM</span></div>
-        <div class="tsl-q">${_t("It came out — the party knows:")}</div>
-        <div class="tsl-known-row">${chips}</div>
         <div class="tsl-q">${_t("The words landed — they feel:")}</div>
         <div class="tsl-feels">${feelRow}</div>
         ${feelPcs ? `<div class="tsl-q">${_t("Their words landed on:")}</div><div class="tsl-feel-pcs">${feelPcs}</div>` : ""}
@@ -1387,15 +1400,14 @@ class SocialFencingApp extends _SocialAppBase {
     const triadName = SOCIAL_TRIADS[triad?.triad]?.label ?? "";
     const card = (ab, use) => `<div class="tsl-abil">
         <div class="tsl-abil-head"><b>«${esc(ab.name)}»</b> <small>${use}</small></div>
-        <div class="tsl-abil-text">${esc(ab.text)}</div>${ab.id && ab.outcomes ? `
-        <div class="tsl-abil-use">${holders.length ? `<span>${_t("Pull it on:")}</span> ${holders.map(a => `<button type="button" class="tsl-btn tsl-btn--tiny" data-ab-use="${ab.id}" data-on="${a.id}">${esc(a.name)}</button>`).join("")}`
-          : `<span class="tsl-abil-none">${_t("They hold no String on anyone yet.")}</span>`}</div>` : ""}
+        <div class="tsl-abil-text">${esc(ab.text)}</div>${ab.id && ab.outcomes && holders.length ? `
+        <div class="tsl-abil-use"><span>${_t("Pull it on:")}</span> ${holders.map(a => `<button type="button" class="tsl-btn tsl-btn--tiny" data-ab-use="${ab.id}" data-on="${a.id}">${esc(a.name)}</button>`).join("")}</div>` : ""}
       </div>`;
     const silenced = (SocialArchetypeManager.getActorData(npc).silence ?? []).map(id => game.actors.get(id)).filter(Boolean);
     return `<section class="tsl-sec tsl-abil-sec">
       <div class="tsl-sec-head"><span class="tsl-sec-title">${_t("Their moves")}</span><span class="tsl-gm-tag">GM</span></div>
-      <p class="tsl-note tsl-help">${_t("Each costs the String they hold on that character. They take one when a character badly misses against them (5 under, or a 1), on any miss from the heart — and when a win costs it: Pressure, Blackmail, a Seduce, a price that is a debt. One at a time.")}</p>
-      ${holders.length ? `<div class="tsl-abil-holds"><i class="fas fa-masks-theater"></i> ${_t("They have something on: {list}", { list: holders.map(a => esc(a.name)).join(", ") })}</div>` : ""}
+      <p class="tsl-note tsl-help">${_t("Each costs the String they hold on that character. They take one when a character badly misses against them (5 under, or a 1), on any miss from the heart — and when a win costs it: Pressure, Blackmail, a Seduce, a price that is a debt. One at a time.")} ${_t("When a roll would give them a second one, you're asked whether they use the one they have.")}</p>
+      ${holders.length ? `<div class="tsl-abil-holds"><i class="fas fa-masks-theater"></i> ${_t("They have something on: {list}", { list: holders.map(a => esc(a.name)).join(", ") })}</div>` : `<div class="tsl-abil-none">${_t("They hold no String on anyone yet.")}</div>`}
       <div class="tsl-abil-list">
         ${triad ? card(triad, `${when("roll")} · ${esc(triadName)} — ${esc(_t("you'll be asked after the dice"))}`) : ""}
         ${nature.map(ab => card(ab, when(ab.when))).join("")}
@@ -1586,11 +1598,11 @@ class SocialFencingApp extends _SocialAppBase {
           [`<b>${_t("Invest")}</b>`, _t("+1 ● in your bond (Bonds); a hostile one eases −1 ● instead")],
           [`<b>${_t("Pull")}</b>`, _t("in a fight: +5 to your next attack, check or save against them — or +5 AC until the start of your next turn")],
           [`<b>${_t("Quits")}</b>`, _t("when they pull theirs on you, answer with yours: both burn, nothing happens")],
-          [`<b>${_t("Leverage")}</b>`, _t("holding one lets you ask against their interests, or blackmail them")],
         ])}
         <h3>${_t("Theirs on you: their moves")}</h3>
         ${li(_t("<b>At your roll</b> — Power strikes back (−5 after the dice); Emotion makes you feel it (you win, and carry their emotion); Order sets the terms (you win, and pay their price)."),
              _t("<b>In the talk, or beyond the scene</b> — two moves of their nature's own. A chat card asks for your answer: give in (and take Inspiration), or refuse and pay for it."),
+             _t("<b>When a roll would give them a second one</b> — they can't hold two, so the GM is asked at once whether they use the one they have. Lean on the same person again and again, and it costs you."),
              _t("<b>In a fight</b> — any of them can Pull theirs against you."))}
         ${where(_t("<b>Where:</b> the Profile lists who here you have something on, with what to do with it now; Talk shows it under the name of whoever you face; Bonds shows both ways, for everyone; and while you stand close to them, the bond's status on your token says it too."))}`;
 
@@ -1638,16 +1650,16 @@ class SocialFencingApp extends _SocialAppBase {
           [`<b>${_t("Emotions")}</b>`, _t("on anyone: the first tab of their Chronicle — every emotion is a switch there. Players put one on their own character, and ask you to let one go: a card in the chat, yes (Inspiration) or not yet. D&D's own conditions stay on the token HUD.")],
           [`<b>${_t("Bonds and Strings")}</b>`, _t("the Bonds tab: the type, the dots and the Strings both ways, right in the row — a String is a switch, click it; add anyone by name, or drag an actor in")],
           [`<b>${_t("Bonds in reach")}</b>`, _t("nothing to do: while two bonded tokens stand close, each carries the bond as a status with its aura. Your client writes them — stay connected. A hidden token doesn't count.")],
-          [`<b>${_t("What came out")}</b>`, _t("the NPC's Talk tab or Profile: click a fact to mark it known")],
+          [`<b>${_t("What came out")}</b>`, _t("the NPC's Talk tab: click the eye beside a fact — or its name in their Profile")],
           [`<b>${_t("How to play them")}</b>`, _t("the NPC's Talk tab: how they take each way, their price, how they hit back, what they want and fear")],
-          [`<b>${_t("Moves, words, lies")}</b>`, _t("the NPC's Talk tab: pull a String, mark a word kept or broken, bring a lie out — a lie also comes out by itself when its teller misses badly against them")],
+          [`<b>${_t("Moves and lies")}</b>`, _t("the NPC's Talk tab: pull a String, bring a lie out — a lie also comes out by itself when its teller misses badly against them")],
           [`<b>${_t("A public scene")}</b>`, _t("the Social Scene's header: every ask there starts before witnesses")],
         ], "tsl-cx-adds")}
         <h3>${_t("Running a conversation")}</h3>
         ${li(_t("<b>Play them live.</b> Let each way of talking land as their Talk tab says — the table reads them from it."),
              _t("<b>Mark what the talk does</b> — what comes out, what the words leave on them. No roll."),
              _t("<b>Let what they hide show.</b> A flinch, a change of subject, a yes too quick — and when the players name it, mark it known."),
-             _t("<b>A Read on what they hide</b> shows the players a standard line and sends you a whisper with what it is. When the players name it, press the button on the whisper — it's on record. Where you wrote their Desire or Fear yourself, you play it: the whisper says how."),
+             _t("<b>A Read is told straight.</b> What it finds goes on the card and on record by itself: your own words where you wrote them, a standard line where you didn't. Whether they're telling the truth, you say."),
              _t("<b>Signs of who they are</b> — their Talk tab offers three at a time out of forty: play one and press Let it show (no roll). The same tab shows the party's guess, right or wrong; a right one you can confirm."),
              _t("<b>Roll rarely</b> — when they're unwilling and it matters: usually once; a Read when the talk can't show it; two or three at most."),
              _t("<b>Hold them to their words.</b> An Appeal that's really a threat is a Demand — say so before the roll."),
@@ -1680,7 +1692,7 @@ class SocialFencingApp extends _SocialAppBase {
         ], "tsl-cx-adds")}
         ${where(_t("<b>Where:</b> right-click your token → {icon} → the Chronicle. In <b>Talk</b>, target the one you talk to: hover their token and press <b>T</b>.", { icon: `<i class="fas fa-address-book"></i>` }))}
         <h3>${_t("An example")}</h3>
-        <p class="tsl-cx-ex">${_t("Captain Roell won't open the gate. Lyra talks to him. She pushes — “Open it, or answer to the Duke” — and he goes cold: the GM is playing his wall. She changes tack: “You swore to protect these people. They're outside your gate.” He looks away; the GM marks him Guilty. “Be who your soldiers believe you are.” — “Roll.” One roll: an Appeal — Heart is his key, so advantage — and +2 for the guilt. “Yes — but ask it as a favour. On your knee, before my people.” Lyra kneels. The gate opens — and Roell remembers who knelt.")}</p>
+        <p class="tsl-cx-ex">${_t("Captain Roell won't open the gate. Lyra talks to him. She pushes — “Open it, or answer to the Duke” — and he goes cold: the GM is playing his wall. She changes tack: “You swore to protect these people. They're outside your gate.” He looks away; the GM marks him Guilty. “Be who your soldiers believe you are.” — “Roll.” One roll: an Appeal — Heart is his key, so advantage. His guilt opens the same way, but the two don't add up. “Yes — but ask it as a favour. On your knee, before my people.” Lyra kneels. The gate opens — and Roell remembers who knelt.")}</p>
         <h3>${_t("Words you'll see")}</h3>
         <dl class="tsl-cx-terms">${[
           [_t("Nature"), _t("Who they are inside. It decides how your words land. Hidden — until the party figures them out.")],

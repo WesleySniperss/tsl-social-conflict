@@ -11,14 +11,14 @@ The module speaks **English and Ukrainian** (a per-user setting).
 You want something from someone who doesn't want to give it. No turns, no tracks, no score — and the conversation itself isn't run by the module: **you play it**. The players talk in character with someone on the map (hover their token, press **T**); the GM answers as them.
 
 1. **Talk.** The GM plays their hidden nature: one approach opens them, another closes them — the NPC's own Talk tab says how they take each one. Watch how they take what you say: that's how you read them.
-2. **What the talk does, stays — no roll.** When something comes out (what they want, what they fear, their price), the GM marks it and the party knows it from then on. When your words land — a threat that frightens, a reproach that shames, a truth with no way out — the GM marks the emotion it leaves on them: +2 to the approach that plays on it, until they act it out.
+2. **What the talk does, stays — no roll.** When something comes out (what they want, what they fear, their price), the GM marks it and the party knows it from then on. When your words land — a threat that frightens, a reproach that shames, a truth with no way out — the GM marks the emotion it leaves on them: advantage for whoever plays on it, until they act it out.
 3. **The roll — when the GM calls for it.** Usually once, at the moment that decides it; at most two or three times a conversation. Talk asks what you're doing — *I persuade*, *I intimidate*, *I lie* or *I read them*, the four social checks of D&D — and what happened: how your words came at them, plainly or all in, what you asked for, who saw it, what you played on, who backed you — and counts all of it.
 
 Each ask is its own yes or no. What carries over is what you learn about them, the emotions you leave, the Strings and bonds.
 
 ## Ten maneuvers
 
-When the GM calls for the roll, say what your words really were, and roll once against a **visible DC = 10 + their proficiency + the better of WIS/INT**. **Every maneuver is a pair of D&D skills**: the better of the two rolls, in the system's own check window (a5e: expertise dice and effects count; change the ability or add dice there; on dnd5e the module rolls the d20 itself, with the same math); the other **backs it (+ your proficiency)** if you're trained in it. Apart from your Leanings (below), the module keeps no stats of its own — your sheet is your character, and your Profile lists what you're best at.
+When the GM calls for the roll, say what your words really were, and roll once against a **visible DC = 10 + their proficiency + the better of WIS/INT**. **Every maneuver is a pair of D&D skills**: the better of the two rolls, in the system's own check window, on both systems (advantage, effects and a5e's expertise dice count; change the ability or add dice there); the other **backs it (+ your proficiency)** if you're trained in it. Apart from your Leanings (below), the module keeps no stats of its own — your sheet is your character, and your Profile lists what you're best at.
 
 | Button | Maneuvers |
 |---|---|
@@ -148,7 +148,7 @@ A **String** is what you have on someone: a debt, a weakness seen, a line crosse
   - **they agree**, instead of the roll (Talk → *Remind them*): a small or costly ask is done; one against their interests, the GM says what it would take;
   - **+5** after a miss against them;
   - **invest** it in your bond (Bonds → *Invest*): +1 ●, or −1 ● on a hostile one (making peace); with no bond yet, you choose what you become to each other;
-  - **Pull** it in a fight: Strike gives +5 to your next attack, check or save against them; Guard gives +5 AC against their next attack. Either is a real effect on your sheet that ends itself;
+  - **Pull** it in a fight: Strike gives +5 to your next attack, check or save against them; Guard gives +5 AC until the start of your next turn. Either is a real effect on your sheet that ends itself;
   - **Quits**: when they pull theirs on you, answer with yours, and both burn.
   Holding one is something to lean on for an ask against their interests, or for Blackmail.
 - **Bonds** are one shared relationship per pair, kept on both sides: what a player marks on their character, the NPC shows too (the GM writes the other side). A bond has a **type**, which is who you are to each other (friend, lover, rival, enemy, sworn, confidant…), and a **strength** ●–●●●, which is how deep it runs. It also has a caption for the relationship map.
@@ -168,6 +168,7 @@ Each NPC has three moves, and each costs the String they hold on that character.
 
 - **At your roll — their triad's.** After the dice the GM is asked whether to spend it. **Power** strikes back: −5. **Emotion** makes you feel it: you win, and carry their emotion. **Order** sets the terms: you win, and pay their price.
 - **In the talk, and beyond the scene — their nature's two.** The GM uses them from the NPC's Talk tab. A chat card asks the player for an answer (give in, and take Inspiration; or refuse, and pay for it), or the GM marks how a deadline ended. If you hold a String on them, you can answer with it: Quits.
+- **When a roll would give them a second String on you**, they can't hold two, so the GM is asked at once whether they use the one they have. Lean on the same person again and again, and it costs you.
 
 | Nature | In the talk | Beyond the scene |
 |---|---|---|

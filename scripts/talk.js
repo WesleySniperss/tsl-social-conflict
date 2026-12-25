@@ -82,6 +82,9 @@ const SKILL_LABELS = {
 };
 const SKILL_ORDER = Object.keys(SKILL_LABELS);
 
+/** The ability each rolls with, when the sheet doesn't say. */
+const SKILL_ABILITY = { per: "cha", dec: "cha", itm: "cha", prf: "cha", ins: "wis", inv: "int", his: "int", ath: "str", rel: "int", arc: "int" };
+
 /** How big the ask is — by what it costs THEM. Shifts the DC. */
 const ASK_SIZES = {
   small:   { id: "small",   dc: -4, label: "A small ask",   short: "Small",   hint: "a favour, a door, something they don't guard" },
@@ -92,7 +95,7 @@ const ASK_ORDER = ["small", "costly", "against"];
 
 /** What a maneuver does: the ask, the all-in gamble, or a read. */
 const TECH_JOBS = {
-  read:   { id: "read",   label: "Read",   icon: "fa-eye",          hint: "When the talk doesn't show it — four ways: watch, provoke, confide, question. Each finds its own and costs its own; what they hide is shown for you to name." },
+  read:   { id: "read",   label: "Read",   icon: "fa-eye",          hint: "When the talk doesn't show it — four ways: watch, provoke, confide, question. Each finds its own and costs its own." },
   ask:    { id: "ask",    label: "Ask",    icon: "fa-hand-holding", hint: "You've made your case: will they do it? Sized by what it costs them; the way your words came at them decides what winning costs." },
   gambit: { id: "gambit", label: "All in", icon: "fa-dice",         hint: "A gamble on leverage — it works on anything, and the consequences last." },
 };
@@ -227,7 +230,7 @@ const TALK_GRADES = {
 
 /** The grade in words, by what the technique was doing. */
 const JOB_GRADES = {
-  read:   { strong: "They show you a lot", success: "You see something",  failure: "They notice",           botch: "They notice — and read you" },
+  read:   { strong: "They show you a lot", success: "You see something",  failure: "They notice",           botch: "They notice at once" },
   gambit: { strong: "It works",            success: "It works",           failure: "It blows up",           botch: "It blows up — badly" },
 };
 
@@ -244,7 +247,42 @@ class TSLTalk {
    * and effects count), in its own window by default — already set to the
    * maneuver's skill and bonus; the ability or extra dice change there.
    */
-  static usesSystemRoll(actor) { return typeof actor?.rollSkillCheck === "function"; }
+  static usesSystemRoll(actor) {
+    return typeof actor?.rollSkillCheck === "function"
+      || (globalThis.game?.system?.id === "dnd5e" && typeof actor?.rollSkill === "function");
+  }
+
+  /** The check, rolled by the system with the module's bonus on top — its Roll, or null when the window was closed. */
+  static async _systemCheck(actor, skill, extra) {
+    const show = TSLTalk.showsSystemDialog();
+    if (typeof actor.rollSkillCheck === "function") {   // a5e
+      const msg = await actor.rollSkillCheck(skill, { skipRollDialog: !show, situationalMods: extra ? `${extra >= 0 ? "+" : ""}${extra}` : "" });
+      return msg?.rolls?.[0] ?? null;
+    }
+    const rolls = await actor.rollSkill({ skill, rolls: [extra ? { parts: ["@tslBonus"], data: { tslBonus: extra } } : {}] }, { configure: show });
+    return (Array.isArray(rolls) ? rolls[0] : rolls) ?? null;
+  }
+
+  /**
+   * The d20 of a roll the system made: every face, the one that stands, the
+   * one rolled first, and how it was rolled (+1 advantage, −1 disadvantage).
+   * dnd5e 6 and a5e 1.5 mark the die `adv` / `dis`, older ones `kh` / `kl`.
+   * `worth` — what a face counts for (Reliable Talent: never under 10).
+   */
+  static _readDie(roll) {
+    const die = roll?.dice?.[0];
+    const results = die?.results ?? [];
+    const mods = (die?.modifiers ?? []).map(String);
+    const marked = (re) => results.length > 1 && mods.some(m => re.test(m));
+    const live = results.find(x => x.active !== false && !x.discarded) ?? results[0];
+    const first = results.find(x => !x.rerolled) ?? results[0];
+    const floor = Number(mods.map(m => /^min(\d+)/.exec(m)?.[1]).find(Boolean)) || 0;
+    return {
+      dice: results.map(x => x.result), natural: live?.result ?? null, first: first?.result ?? null,
+      mode: marked(/^(adv|kh)/i) ? 1 : marked(/^(dis|kl)/i) ? -1 : 0,
+      worth: (face) => Math.max(face, floor),
+    };
+  }
   static showsSystemDialog() { return !!TSLTalk._setting("systemRollDialog", true); }
 
   /** Trained in a skill? (a5e: `proficient`; dnd5e: the proficiency multiplier.) */
@@ -275,24 +313,51 @@ class TSLTalk {
   }
 
   /**
-   * A skill's modifier. dnd5e computes `.total` — trust it. a5e exposes the
-   * ability mod plus a proficiency flag: fold proficiency in ourselves.
+   * A skill's modifier, as the system rolls it. dnd5e computes `.total`. a5e
+   * keeps it in two: `skill.mod` is the PROFICIENCY alone (doubled for
+   * expertise), `skill.deterministicBonus` that plus every flat bonus on the
+   * check — and the ability stands apart. (Until 3.24 the module took `mod`
+   * for the ability and counted proficiency twice.)
    */
   static skillMod(actor, key) {
     const entry = actor?.system?.skills?.[key];
     if (!entry) return 0;
     if (typeof entry.total === "number") return entry.total;
-    let v = entry.mod ?? entry.value;
-    if (typeof v !== "number") return 0;
-    const mult = Number(entry.proficient ?? entry.prof ?? entry.proficiency ?? 0);
-    if (mult > 0) v += Math.floor(TSLTalk.profBonus(actor) * mult);
-    return v;
+    const own = typeof entry.deterministicBonus === "number" ? entry.deterministicBonus : Number(entry.mod) || 0;
+    return own + TSLTalk.abilityMod(actor, entry.ability || SKILL_ABILITY[key]);
+  }
+
+  /** a5e's expertise die on a skill check (its own and its ability's, one step each): the faces, or 0. */
+  static expertiseDie(actor, key) {
+    const entry = actor?.system?.skills?.[key];
+    const steps = (Number(entry?.expertiseDice) || 0) + (Number(actor?.system?.abilities?.[entry?.ability]?.check?.expertiseDice) || 0);
+    return [0, 4, 6, 8, 10, 12][Math.max(0, Math.min(5, steps))];
+  }
+
+  /** What a skill is worth on average: its modifier, and its expertise die. */
+  static skillWorth(actor, key) {
+    const die = TSLTalk.expertiseDie(actor, key);
+    return TSLTalk.skillMod(actor, key) + (die ? (die + 1) / 2 : 0);
+  }
+
+  /**
+   * Advantage or disadvantage already on the sheet for this skill's check —
+   * whoever put it there: an emotion, a bond's power, a condition. The skill's
+   * own and its ability's, as each system adds them up.
+   */
+  static sheetMode(actor, key) {
+    const sys = actor?.system, entry = sys?.skills?.[key];
+    if (!entry) return { adv: false, dis: false };
+    const check = sys.abilities?.[entry.ability]?.check, all = sys.rolls?.ability;
+    const modes = [entry.rollMode, check?.rollMode,                                          // a5e
+      entry.roll?.mode, check?.roll?.mode, all?.check?.mode, all?.skill?.mode];              // dnd5e
+    return { adv: modes.includes(1), dis: modes.includes(-1) };
   }
 
   static bestSkill(actor, keys = SKILL_ORDER) {
     let best = keys[0], top = -Infinity;
     for (const k of keys) {
-      const v = TSLTalk.skillMod(actor, k);
+      const v = TSLTalk.skillWorth(actor, k);
       if (v > top) { top = v; best = k; }
     }
     return best;
@@ -344,8 +409,17 @@ class TSLTalk {
     return k.key && k.wall ? "plain" : "unknown";
   }
 
-  /** The chance of a hit with d20 + mod against the DC: a 20 always hits, a 1 never does; advantage keeps the better of two dice. */
-  static hitChance(mod, dc, mode = "normal") {
+  /**
+   * The chance of a hit with d20 + mod against the DC: a 20 always hits, a 1
+   * never does; advantage keeps the better of two dice. `die` — the faces of
+   * an expertise die rolled beside it (a5e).
+   */
+  static hitChance(mod, dc, mode = "normal", die = 0) {
+    if (die) {
+      let sum = 0;
+      for (let f = 1; f <= die; f++) sum += TSLTalk.hitChance(mod + f, dc, mode);
+      return sum / die;
+    }
     let n = 0;
     for (let f = 1; f <= 20; f++) if (f === 20 || (f !== 1 && f + mod >= dc)) n++;
     const p = n / 20;
@@ -381,7 +455,7 @@ class TSLTalk {
     const mode = TSLTalk.rollMode(adv, dis);
     const audience = pv.witnesses && SocialArchetypeManager.getKnown(npc).audience ? SocialArchetypeManager.audienceOf(npc) : 0;
     const lost = rel === "wall" && pv.backed ? TSLTalk.profBonus(src) : 0;   // no backing against their wall
-    return { pv, rel, mode, down, open, emo, cancel: adv && dis, guessed: !!guess && guess !== "plain", p: TSLTalk.hitChance(pv.mod + audience - lost, pv.dc, mode) };
+    return { pv, rel, mode, down, open, emo, cancel: adv && dis, guessed: !!guess && guess !== "plain", p: TSLTalk.hitChance(pv.mod + audience - lost, pv.dc, mode, pv.die) };
   }
 
   /**
@@ -600,6 +674,10 @@ class TSLTalk {
     const mod = parts.reduce((sum, p) => sum + p.value, 0);
     // What the speaker carries is no number: their emotion's strength or weakness on this skill — advantage or disadvantage.
     const emo = TSLEmotions.skillMode(src, skill);
+    // …and whatever else is on the sheet for this check: a bond's power, a condition, a feature.
+    const sheet = TSLTalk.sheetMode(src, skill);
+    if (sheet.adv && !emo.adv.length) emo.adv.push(_t("the sheet"));
+    if (sheet.dis && !emo.dis.length) emo.dis.push(_t("the sheet"));
 
     const dcInfo = TSLTalk.dcFor(npc, size);
     // THEIR bond toward the speaker is their guard (as before): a friend's is
@@ -636,7 +714,7 @@ class TSLTalk {
     const bareAsk = job === "ask" && size === "against" && !lever && !strings && bond < 2;
 
     return {
-      technique, job, approach: ap, isRead: job === "read", sized, size, skill, support, backed, parts, mod, emo, witnesses: sized && !!witnesses,
+      technique, job, approach: ap, isRead: job === "read", sized, size, skill, support, backed, parts, mod, die: TSLTalk.expertiseDie(src, skill), emo, witnesses: sized && !!witnesses,
       helperId: helper && helper.id !== src.id ? helper.id : null,
       lever, leverOk, strings, known, points, tie, bare, bareAsk,
       dc: dcInfo.dc, dcBase: dcInfo.base, dcMods: dcInfo.mods, blocked,
@@ -667,22 +745,14 @@ class TSLTalk {
     // 1) The d20 — through the system's own skill dialog when set, else ours.
     //    The system's own roll already carries what the sheet says — the
     //    speaker's emotion on this skill among it; ours counts it below.
-    let total, dice, natural, systemRoll = false, rollData = null, sysMode = 0;
+    let total, dice, natural, first = null, worth = (face) => face, systemRoll = false, rollData = null, sysMode = 0;
     if (TSLTalk.usesSystemRoll(src)) {
-      const extra = pv.mod - pv.parts[0].value;   // the system adds the skill itself
-      const msg = await src.rollSkillCheck(pv.skill, { skipRollDialog: !TSLTalk.showsSystemDialog(), situationalMods: extra ? `${extra >= 0 ? "+" : ""}${extra}` : "" });
-      const r = msg?.rolls?.[0];
+      const r = await TSLTalk._systemCheck(src, pv.skill, pv.mod - pv.parts[0].value);   // the system adds the skill itself
       if (!r) return null;                        // cancelled — nothing spent
       systemRoll = true;
       total = r.total;
-      const d0 = r.dice?.[0];
-      const results = d0?.results ?? [];
-      dice = results.map(x => x.result);
-      const live = results.filter(x => x.active !== false && !x.discarded).map(x => x.result);
-      natural = live.length ? live[0] : (dice[0] ?? null);
-      // Rolled with advantage (kh) or disadvantage (kl)? The system decided it from the sheet.
-      const mods = (d0?.modifiers ?? []).join(" ");
-      sysMode = dice.length > 1 ? (/kh/.test(mods) ? 1 : /kl/.test(mods) ? -1 : 0) : 0;
+      // Rolled with advantage or disadvantage? The system decided it, from the sheet or in its window.
+      ({ dice, natural, first, worth, mode: sysMode } = TSLTalk._readDie(r));
     } else {
       const r = new Roll(`1d20 + ${pv.mod}`);
       await r.evaluate();
@@ -700,21 +770,23 @@ class TSLTalk {
     //    any of each cancel out; neither adds up.
     const { rel, open } = TSLTalk.relationFor(src, npc, pv.approach);
     const natAdv = rel === "key" || !!open, natDis = rel === "wall";
-    const ownAdv = systemRoll ? sysMode > 0 : pv.emo.adv.length > 0;
-    const ownDis = systemRoll ? sysMode < 0 : pv.emo.dis.length > 0;
+    // Both at once on the speaker's own sheet: the system rolled one die — and nothing more adds to it.
+    const ownBoth = pv.emo.adv.length > 0 && pv.emo.dis.length > 0 && sysMode === 0;
+    const ownAdv = systemRoll ? sysMode > 0 || ownBoth : pv.emo.adv.length > 0;
+    const ownDis = systemRoll ? sysMode < 0 || ownBoth : pv.emo.dis.length > 0;
     const finalMode = TSLTalk.rollMode(natAdv || ownAdv, natDis || ownDis);
     const cancel = (natAdv || ownAdv) && (natDis || ownDis);
     let natureDie = null, dieWhy = null;
     if (systemRoll && sysMode !== 0 && finalMode === "normal") {
       // The system rolled two and kept one; the other side cancels it: the first die stands, as one d20 would.
-      total += dice[0] - natural; natural = dice[0];
+      total += worth(first) - worth(natural); natural = first;
     } else if (finalMode !== "normal" && !(systemRoll && sysMode !== 0)) {
       const nr = new Roll("1d20");
       await nr.evaluate();
       natureDie = nr.total;
       dieWhy = rel === "key" ? "key" : rel === "wall" ? "wall" : open ? "open" : finalMode === "adv" ? "emo-adv" : "emo-dis";
-      const better = finalMode === "dis" ? natureDie < natural : natureDie > natural;
-      if (better) { total += natureDie - natural; natural = natureDie; }
+      const stands = finalMode === "dis" ? natureDie < natural : natureDie > natural;
+      if (stands) { total += worth(natureDie) - worth(natural); natural = natureDie; }
     }
     // Against their wall your second skill doesn't back you — known, like the die, only now.
     const wallLost = rel === "wall" && pv.backed ? TSLTalk.profBonus(src) : 0;
@@ -912,7 +984,9 @@ class TSLTalk {
       // A price is in play on a plain yes — and on a strong one the speaker chose to pay.
       const priced = TSLTalk.hasPrice(tech.id) && (p.grade === "success" || (p.grade === "strong" && !!p.paid));
       const won = (p.grade === "strong" || p.grade === "success") && !(priced && !p.paid);
-      const fits = move && (move.on === "any" || (move.id === "my-terms" ? won && !priced : won));
+      // Strike back only where −5 changes the result: never on a natural 20, nor on a miss that's as bad as it gets.
+      const bites = move?.id !== "strike-back" || TSLTalk._grade(p.total - 5, p.natural, p.dc) !== p.grade;
+      const fits = move && bites && (move.on === "any" || (move.id === "my-terms" ? won && !priced : won));
       if (fits && await TSLAbilities.promptMove(npc, src, move, p) && await TSLStringStore.spend(npc.id, src.id)) {
         npcMove = move.id;
         note(_t("{npc} pulls their String on {you}: <b>{move}</b>.", { npc: esc(npc.name), you: esc(src.name), move: esc(move.name) }), "bad");
@@ -1156,8 +1230,10 @@ class TSLTalk {
       note(n ? _t("{why} — {you} takes a <b>String</b> on them.", { why: stringOnThem, you })
         : _t("{why} — but {you} already holds a String on them: one at a time.", { why: stringOnThem, you }), n ? "good" : "");
     }
+    let second = false;   // they'd have taken one — and hold one already
     if (stringOnYou) {
       const n = await TSLStringStore.add(npc.id, src.id, 1);
+      second = !n;
       note(n ? _t("{why}: they take a <b>String</b> on {you}.", { why: stringOnYou, you })
         : _t("{why} — but they already hold a String on {you}: one at a time.", { why: stringOnYou, you }), n ? "bad" : "");
     }
@@ -1209,6 +1285,9 @@ class TSLTalk {
       const lie = TSLTalk.lies(npc).find(l => l.byId === src.id);
       if (lie) await TSLTalk.exposeLie(npc, lie.id);
     }
+    // A second String would burn for nothing: the GM is asked whether they use the one they hold —
+    // after the card, and not awaited: the roll is done, whatever the GM answers.
+    if (second) TSLAbilities.promptPull(npc, src).catch(err => console.error("TSL | promptPull", err));
   }
 
   /** Why a win gives the speaker a String on them. */

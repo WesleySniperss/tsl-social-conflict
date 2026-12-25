@@ -2324,9 +2324,8 @@ const READ_HINTS = {
 
 /**
  * The dossier on someone. Desire and Fear are LEVERS: once the party knows
- * them (Read, or the GM tells them), an ask that plays on one gets +2 — and
- * counts as the leverage an ask against their interests needs. Face and The
- * Line are for reading and playing them.
+ * them (Read, or the GM tells them), an ask that plays on one gets +2.
+ * Manner and The Line are for playing them.
  */
 const PROFILE_POINTS = [
   {
@@ -2334,14 +2333,14 @@ const PROFILE_POINTS = [
     label: "Desire",
     icon: "fa-gem",
     placeholder: "What do they want above all?",
-    hint: "What they want above all. A LEVER: once the party knows it, an ask that dangles it gets +2 — and it is leverage enough for an ask against their interests.",
+    hint: "What they want above all. A LEVER: once the party knows it, an ask that dangles it gets +2.",
   },
   {
     id: "fear",
     label: "Fear",
     icon: "fa-ghost",
     placeholder: "What do they dread losing or facing?",
-    hint: "What they dread. A LEVER: once the party knows it, an ask that presses it gets +2 — and counts as leverage.",
+    hint: "What they dread. A LEVER: once the party knows it, an ask that presses it gets +2.",
   },
   {
     id: "mask",          // saved data keeps the id
@@ -2621,11 +2620,22 @@ class SocialArchetypeManager {
     return top && (top[1] || 0) >= 2 && (top[1] || 0) > (next?.[1] || 0) ? top[0] : null;
   }
 
-  /** What the Leanings effect adds to a skill on this sheet (read back from the effect itself). */
+  /** What the Leanings effect on this sheet adds to a skill (the effect keeps it in its flag). */
   static leanSkillBonus(actor, skillKey) {
     const eff = (actor?.effects ?? []).find(e => !e.disabled && e.flags?.[SOCIAL_FENCING_SCOPE]?.triadBonus);
-    const ch = (eff?.changes ?? []).find(c => c.key === `system.skills.${skillKey}.bonuses.check`);
-    return ch ? (parseInt(String(ch.value).replace(/\s+/g, ""), 10) || 0) : 0;
+    return eff?.flags[SOCIAL_FENCING_SCOPE].triadBonus.sheet?.[skillKey] ?? 0;
+  }
+
+  /**
+   * +n on every check with a skill, in the system's own key. a5e reads
+   * `system.skills.<k>.bonuses.check` nowhere (it did nothing there until
+   * 3.24): a skill bonus is a record, through its CUSTOM key.
+   */
+  static _leanChange(skillKey, n) {
+    if (game.system?.id !== "a5e") return { key: `system.skills.${skillKey}.bonuses.check`, mode: 2, value: `+${n}`, priority: 20 };
+    return { key: "flags.a5e.effects.bonuses.skills", mode: 0, priority: 20,
+      value: JSON.stringify({ label: _t("Leanings"), formula: `${n}`, default: true, img: "icons/svg/upgrade.svg",
+        context: { skills: [skillKey], passiveOnly: false, requiresProficiency: false } }) };
   }
 
   /**
@@ -2637,19 +2647,21 @@ class SocialArchetypeManager {
     if (!actor || !SocialArchetypeManager.isPC(actor) || !(game.user?.isGM || actor.isOwner)) return;
     const triad = SocialArchetypeManager.getCharacterNotes(actor).triad;
     const changes = [], lines = [];
-    for (const [k, n] of Object.entries(SocialArchetypeManager.leaningSheet(triad))) {
-      changes.push({ key: `system.skills.${k}.bonuses.check`, mode: 2, value: `+${n}`, priority: 20 });
+    const sheet = SocialArchetypeManager.leaningSheet(triad);
+    for (const [k, n] of Object.entries(sheet)) {
+      changes.push(SocialArchetypeManager._leanChange(k, n));
       lines.push(`+${n} ${SKILL_LABELS[k] ?? k}`);
     }
     const old = (actor.effects ?? []).filter(e => e.flags?.[SOCIAL_FENCING_SCOPE]?.triadBonus);
-    const canon = (cs) => (cs ?? []).map(c => `${c.key}|${String(c.value)}`).join("§");
-    if (old.length === 1 && changes.length && canon(old[0].changes) === canon(changes)) return;
+    // Compared by what the flag says was written — v14 reshapes `changes`, so they're never read back.
+    const sig = `${game.system?.id}|${Object.entries(sheet).map(([k, n]) => `${k}${n}`).sort().join(",")}`;
+    if (old.length === 1 && changes.length && old[0].flags[SOCIAL_FENCING_SCOPE].triadBonus.sig === sig) return;
     if (old.length) await actor.deleteEmbeddedDocuments("ActiveEffect", old.map(e => e.id));
     if (!changes.length) return;
     await actor.createEmbeddedDocuments("ActiveEffect", [{
       name: _t("Leanings"), img: "icons/svg/upgrade.svg", origin: `module.${SOCIAL_FENCING_SCOPE}`, disabled: false, changes,
       description: _t("Your Leanings sharpen everyday checks: {list} — on every check with that skill, social maneuvers too.", { list: lines.join(", ") }),
-      flags: { [SOCIAL_FENCING_SCOPE]: { triadBonus: true } },
+      flags: { [SOCIAL_FENCING_SCOPE]: { triadBonus: { sig, sheet } } },
     }]);
   }
 

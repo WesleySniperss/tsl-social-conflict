@@ -284,6 +284,10 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     await T.promptPrice(roell, T.priceOf(roell));
     await T.promptPrice(roell, T.priceOf(roell), { strong: true });   // a strong yes: pay and keep the String — or on my terms
     await R.TSLAbilities.promptMove(roell, lyra, R.TRIAD_MOVES.power, { total: 16, dc: 15, technique: "demand", grade: "success" });
+    { const held = R.TSLStringStore.countOn(roell.id, lyra.id);
+      if (!held) await R.TSLStringStore.add(roell.id, lyra.id, 1);
+      await R.TSLAbilities.promptPull(roell, lyra);   // a second String they'd take: use the one they hold?
+      if (!held) await R.TSLStringStore.spend(roell.id, lyra.id); }
     await T.promptStringBurn(lyra, roell, 12, 14, 1);
     await new R.SocialFencingApp(lyra)._promptPull(roell);
     await new R.SocialFencingApp(lyra)._promptLetGo(lyra, "angry");

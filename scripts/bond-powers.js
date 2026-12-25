@@ -430,8 +430,10 @@ class TSLBondMoments {
     if (gifts.attack && typeof TSLEmotions !== "undefined") out.push(...TSLEmotions.modeChanges("attack", 1));
     if (gifts.adv) {
       if (game.system.id === "a5e") {
-        for (const k of ["attack", "abilityCheck", "abilitySave", "skillCheck"])
-          out.push({ key: `flags.a5e.effects.rollMode.${k}.all`, mode: 5, value: 1, priority: 60 });
+        // ADD, so an emotion's disadvantage on the same roll cancels it out, as in D&D (an override beat it).
+        // A skill check takes its ability's advantage too: one key covers both, and the skill's own stays apart.
+        for (const k of ["attack", "abilityCheck", "abilitySave"])
+          out.push({ key: `flags.a5e.effects.rollMode.${k}.all`, mode: 2, value: 1, priority: 20 });
       } else {
         for (const k of ["attack", "ability.check", "ability.save"])
           out.push({ key: `system.rolls.${k}.mode`, mode: 2, value: 1, priority: 20 });

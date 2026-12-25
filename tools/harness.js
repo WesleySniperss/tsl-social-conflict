@@ -311,8 +311,28 @@ if (require.main === module) (async () => {
     ok(`the table's dial adds to every DC (${T.dcFor(n, "costly").dc} = 17)`, T.dcFor(n, "costly").dc === 17);
     settingsMap.set("tsl-social-conflict.socialDcBonus", 0);
     const p = pc("numP");
-    p.system.skills.per = { mod: 3, proficient: 1 };
-    ok(`a5e skill: ability mod + proficiency (${T.skillMod(p, "per")} = 6)`, T.skillMod(p, "per") === 6);
+    { // a5e keeps a skill as its own code does (prepareSkills): `mod` = the proficiency alone, `deterministicBonus` = that and every flat bonus, the ability apart.
+      const a = makeActor("numA5e", { wis: 0 }, { prof: 3 });
+      Object.assign(a.system.abilities, { cha: { value: 18, check: { mod: 4, deterministicBonus: 4, rollMode: 0 } }, int: { value: 10, check: { mod: 0, deterministicBonus: 0, rollMode: 0 } } });
+      Object.assign(a.system.skills, {
+        per: { ability: "cha", proficient: 0, mod: 0, deterministicBonus: 0, expertiseDice: 0, rollMode: 0 },
+        his: { ability: "int", proficient: 1, mod: 3, deterministicBonus: 3, expertiseDice: 0, rollMode: 0 },
+        itm: { ability: "cha", proficient: 2, mod: 6, deterministicBonus: 8, expertiseDice: 1, rollMode: 0 } });
+      ok(`a5e skill: the ability + the proficiency, once (untrained Persuasion on CHA 18: +${T.skillMod(a, "per")}; trained History on INT 10: +${T.skillMod(a, "his")}; expertise and a +2 item: +${T.skillMod(a, "itm")})`,
+        T.skillMod(a, "per") === 4 && T.skillMod(a, "his") === 3 && T.skillMod(a, "itm") === 12);
+      ok(`…so the better skill of the pair rolls: an Argument is Persuasion +4, not History +3 — the old sum said 0 against 6`, T.bestSkill(a, R.TECHNIQUES.argument.skills) === "per");
+      const nn = npc("numA5eN", "tyrant");
+      const pvi = T.preview(a, nn, { technique: "demand" });
+      ok(`…an expertise die counts in the odds: +12 and a d4 against DC 14 (${Math.round(T.hitChance(3, 14, "normal", 4) * 100)}% on a +3, ${Math.round(T.hitChance(3, 14) * 100)}% without)`,
+        pvi.die === 4 && T.expertiseDie(a, "per") === 0 && Math.abs(T.hitChance(3, 14, "normal", 4) - 0.625) < 1e-9 && T.hitChance(3, 14) === 0.5);
+      a.system.abilities.cha.check.rollMode = 1;                                            // a bond's power: advantage on ability checks
+      const c1 = T.chance(a, nn, { technique: "demand" });
+      a.system.skills.itm.rollMode = -1;                                                    // and something else against it
+      const c2 = T.chance(a, nn, { technique: "demand" });
+      a.system.abilities.cha.check.rollMode = 0; a.system.skills.itm.rollMode = 0;
+      ok(`…advantage already on the sheet shows in the odds, whoever put it there; with a disadvantage beside it, a normal roll`, c1.mode === "adv" && c1.emo.adv.join() === "the sheet" && c2.mode === "normal" && c2.cancel); }
+    { const d = makeActor("num5e", {}, {}); d.system.skills.per = { total: 6, proficient: 1 };
+      ok(`dnd5e skill: the system's own total`, T.skillMod(d, "per") === 6); }
     p.system.skills.per = { total: 7, proficient: 1 };
     await SAM.setActorData(p, { triad: { power: 0, attention: 2, order: 1 } });   // Leanings: Heart ●●, Reason ●
     await BS.add("numP", "numN", { type: "friend", attitude: 2 });
@@ -330,7 +350,21 @@ if (require.main === module) (async () => {
       l1 && !l2 && tri.power === 3 && tri.attention === 0 && l3 && SAM.getCharacterNotes(lp).triad.attention === 1 && !(await SAM.setLeaning(lp, "order", 1)) && (await SAM.setLeaning(lp, "attention", 1)) && SAM.getCharacterNotes(lp).triad.attention === 0);
     const leanFx = () => lp.effects.filter((e) => e.flags?.[SCOPE]?.triadBonus);
     ok(`Leanings on the sheet: Power ●●● → +3 Intimidation and +3 Deception on every check (one effect); an empty triad gives nothing`,
-      SAM.leanSkillBonus(lp, "itm") === 3 && SAM.leanSkillBonus(lp, "dec") === 3 && SAM.leanSkillBonus(lp, "ins") === 0 && SAM.leanSkillBonus(lp, "per") === 0 && leanFx().length === 1 && leanFx()[0].changes.some((c) => c.key === "system.skills.itm.bonuses.check" && c.value === "+3"));
+      SAM.leanSkillBonus(lp, "itm") === 3 && SAM.leanSkillBonus(lp, "dec") === 3 && SAM.leanSkillBonus(lp, "ins") === 0 && SAM.leanSkillBonus(lp, "per") === 0 && leanFx().length === 1);
+    { const rec = leanFx()[0].changes.map((c) => ({ ...c, body: JSON.parse(c.value) }));
+      ok(`…on a5e through the key it reads: a skill bonus record, CUSTOM (${rec.map((c) => c.body.context.skills + " +" + c.body.formula).join(", ")})`,
+        rec.length === 2 && rec.every((c) => c.key === "flags.a5e.effects.bonuses.skills" && c.mode === 0 && c.body.default === true && c.body.formula === "3" && c.body.context.passiveOnly === false && c.body.context.requiresProficiency === false)
+        && rec.map((c) => c.body.context.skills.join()).sort().join() === "dec,itm");
+      const kept = leanFx()[0].id; await SAM.syncLeaningEffect(lp);
+      const same = leanFx()[0].id === kept;
+      leanFx()[0].flags[SCOPE].triadBonus = true;                                           // as 3.13–3.23 left it
+      await SAM.syncLeaningEffect(lp);
+      ok(`…written once, not at every load; the dead effect of before 3.24 is written anew`, same && leanFx().length === 1 && leanFx()[0].id !== kept && SAM.leanSkillBonus(lp, "itm") === 3);
+      game.system.id = "dnd5e";
+      await SAM.syncLeaningEffect(lp);
+      ok(`…on dnd5e as a plain bonus to the skill`, leanFx().length === 1 && leanFx()[0].changes.some((c) => c.key === "system.skills.itm.bonuses.check" && c.value === "+3" && c.mode === 2));
+      game.system.id = "a5e";
+      await SAM.syncLeaningEffect(lp); }
     { const sh = SAM.leaningSheet({ power: 0, attention: 2, order: 2 }), sh2 = SAM.leaningSheet({ power: 1, attention: 0, order: 3 });
       ok(`…only the four social checks, two a triad — Emotion: Insight and Persuasion, Order: Deception and Persuasion; a skill two share adds both, up to +3 (the user, 2026-11-15: «посилюють все крім звичайного переконання»)`,
         sh.per === 3 && sh.ins === 2 && sh.dec === 2 && !sh.itm && sh2.dec === 3 && sh2.itm === 1 && sh2.per === 3 && !sh2.ins
@@ -1247,6 +1281,8 @@ if (require.main === module) (async () => {
     await SS.add("pH", "pT", 1);
     await SS.pull(h, t, "guard");
     const g = h.effects.filter((e) => e.flags?.[SCOPE]?.stringPull)[1];
+    const d5s = SS._changes({ attack: 5, check: 5, save: 5 }, "x").map((c) => c.key);
+    ok(`dnd5e strike: +5 to any attack — weapons and spells`, ["mwak", "rwak", "msak", "rsak"].every((k) => d5s.includes(`system.bonuses.${k}.attack`)) && d5s.length === 6);
     ok(`dnd5e guard: +5 AC as a plain number`, g?.changes.length === 1 && g.changes[0].key === "system.attributes.ac.bonus" && g.changes[0].value === "+5");
     game.system.id = "a5e";
     const reg = {}, on0 = Hooks.on;
@@ -1283,6 +1319,34 @@ if (require.main === module) (async () => {
     settingsMap.set("tsl-social-conflict.systemRollDialog", false);
     ok(`a5e rolls its own skill check (Demand → Intimidation) with the module's bonus — no dialog unless the table turns it on`,
       calls.length === 2 && calls[0].skill === "itm" && calls[0].opts.skipRollDialog === true && calls[1].opts.skipRollDialog === false && r.total === 17 && r.systemRoll);
+
+    // The system rolls advantage off the sheet and marks the die "adv" / "dis" (dnd5e 6, a5e 1.5), as their code does.
+    const die = (mark, ...faces) => { const keep = mark === "adv" ? Math.max(...faces) : mark === "dis" ? Math.min(...faces) : faces[0]; let kept = false;
+      return { modifiers: mark ? [mark] : [], results: faces.map((f) => { const on = !kept && f === keep; if (on) kept = true; return { result: f, active: on, discarded: !on }; }) }; };
+    const sys = (mark, bonus, ...faces) => { const d = die(mark, ...faces); return { total: d.results.find((x) => x.active).result + bonus, dice: [d] }; };
+    const w = npc("sysW", "tyrant");                                                        // key Heart, wall Pressure
+    p.rollSkillCheck = async () => ({ rolls: [sys("adv", 0, 9, 14)] });
+    const vsWall = await roll(p, w, { technique: "demand", size: "costly" }, [2]);
+    ok(`a5e's own advantage against their wall cancels out: the first die stands (${vsWall.natural}), no third die is rolled`, vsWall.natural === 9 && vsWall.total === 9 && vsWall.natureDie === null && vsWall.cancel);
+    p.rollSkillCheck = async () => ({ rolls: [sys("adv", 0, 9, 14)] });
+    const onKey = await roll(p, w, { technique: "appeal", size: "costly" }, [19]);
+    ok(`…and with their key it doesn't add up: still the better of two (${onKey.natural})`, onKey.natural === 14 && onKey.natureDie === null);
+    p.rollSkillCheck = async () => ({ rolls: [sys("dis", 0, 15, 6)] });
+    const disKey = await roll(p, w, { technique: "appeal", size: "costly" }, [19]);
+    ok(`…its disadvantage on their key: the first die (${disKey.natural})`, disKey.natural === 15 && disKey.total === 15 && disKey.natureDie === null);
+
+    // dnd5e: the system's own rollSkill — its window, its effects — with the module's bonus as a part of the roll.
+    game.system.id = "dnd5e";
+    const q = pc("sysQ"), c5 = [];
+    q.rollSkill = async (cfg, dlg) => { c5.push({ cfg, dlg }); return [{ total: 21, dice: [{ ...die("adv", 4, 12), modifiers: ["adv", "min10"] }] }]; };
+    const r5 = await roll(q, w, { technique: "demand", size: "costly" }, [1]);
+    const bonus5 = T.preview(q, w, { technique: "demand", size: "costly" }), extra5 = bonus5.mod - bonus5.parts[0].value;
+    ok(`dnd5e rolls its own skill check too — a bond's advantage counts there; nothing rolled by the module`, c5.length === 1 && c5[0].cfg.skill === bonus5.skill && c5[0].dlg.configure === false && r5.systemRoll && r5.rollData === null
+      && (extra5 ? c5[0].cfg.rolls[0].data.tslBonus === extra5 : !c5[0].cfg.rolls[0].parts));
+    ok(`…Reliable Talent's floor is kept when a die is swapped: 12 for the first die, a 4 that counts 10 (${r5.total} = 19)`, r5.natural === 4 && r5.total === 19);
+    q.rollSkill = async () => null;
+    ok(`…its window closed: nothing happened`, (await T.roll(q, w, { technique: "demand" })) === null);
+    game.system.id = "a5e";
   }
 
   // ═══ The relay ══════════════════════════════════════════════════════════════
@@ -1704,8 +1768,21 @@ if (require.main === module) (async () => {
     ok(`an NPC's own Talk tab is the GM's live screen — how they take each approach, how they hit back, the lies they believe`, !bad(sheet) && /Playing them/.test(sheet) && /Yes, but/.test(sheet)
       && /leaves the speaker <b>Ashamed<\/b>/.test(sheet) && (sheet.match(/class="tsl-take tsl-take--/g) ?? []).length === 3 && /tsl-take--key/.test(sheet) && /tsl-take--wall/.test(sheet)
       && /Your own weakness/.test(sheet) && !/act out its face/.test(sheet) && !/After a no/.test(sheet) && /Help with a hook/.test(sheet) && /data-lie-out="lie1"/.test(sheet) && /Lyra lied to them/.test(sheet));
-    ok(`…and what the talk did, marked there with no roll: what came out, the emotions the words left — all five, toward no one in particular`, /From the talk/.test(sheet)
-      && /data-known="desire"/.test(sheet) && /data-gm-feel="frightened"/.test(sheet) && /tsl-feel on" data-gm-feel="insecure"/.test(sheet) && /data-gm-feel="guilty"/.test(sheet) && !/data-toward/.test(sheet));
+    ok(`…each fact stands there once, with one eye to mark it known — no list of what the party knows beside it, no row of chips`,
+      ["desire", "fear", "key", "wall", "price", "audience"].every(q => sheet.split(`data-known="${q}"`).length === 2)
+      && !/tsl-know-wrap/.test(sheet) && !/class="tsl-known /.test(sheet) && !/It came out — the party knows/.test(sheet) && sheet.split("Your own weakness").length === 2);
+    await R.TSLEmotions.add(N, "frightened", { by: "uiP" });
+    const afraid = await render(N, "talk");
+    await R.TSLEmotions.add(N, "hopeless", { by: "uiP" });
+    const mourning = await render(N, "talk");
+    await R.TSLEmotions.add(N, "insecure", { by: "uiP" });
+    ok(`…what they feel stands in the way it opens, not in a row of its own: Frightened — Pressure with advantage; Grieving — their wall (Reason) cancelled; on their key nothing more`,
+      !/class="tsl-emos"/.test(sheet) && !/tsl-take--open/.test(sheet)
+      && /tsl-take--plain tsl-take--open/.test(afraid) && /advantage — they(?:'|&#39;)re Frightened/.test(afraid)
+      && /tsl-take--wall tsl-take--open/.test(mourning) && /they(?:'|&#39;)re Grieving: it cancels their wall/.test(mourning));
+    ok(`…“no String on anyone yet” is said once, not under every move`, sheet.split("They hold no String on anyone yet.").length <= 2);
+    ok(`…and what the talk did, marked there with no roll: the emotions the words left — all five, toward no one in particular`, /From the talk/.test(sheet)
+      && /data-gm-feel="frightened"/.test(sheet) && /tsl-feel on" data-gm-feel="insecure"/.test(sheet) && /data-gm-feel="guilty"/.test(sheet) && !/data-toward/.test(sheet));
     ok(`…and it offers to ask them as each character on the scene`, /data-t-as="uiP"/.test(sheet) && /data-t-as="uiQ"/.test(sheet) && !/data-t-as="uiN"/.test(sheet));
     ok(`…their Agenda and their Line are there too: what they're after, and where it stops`, /Agenda/.test(sheet) && /Keep the gate shut/.test(sheet) && /Their Line/.test(sheet) && /Never kneel/.test(sheet));
     ok(`…and the GM can mark what their words left on each character here`, /Their words landed on:/.test(sheet) && /data-gm-feel="angry" data-on="uiP"/.test(sheet) && /data-gm-feel="guilty" data-on="uiQ"/.test(sheet));
@@ -1866,6 +1943,29 @@ if (require.main === module) (async () => {
       await answer("ok");
       canvas.tokens.placeables = was;
       ok(`the Broker sells your debt: their String on you is someone else's now`, SS.countOn("abB", "abP") === 0 && SS.countOn("abX", "abP") === 1 && /sells their String/.test(card().content));
+
+      // A second String they'd take: the GM is asked about their nature's move at once.
+      const settle = () => new Promise((r) => setTimeout(r, 0));
+      const g = pc("abG"), d3 = npc("abD3", "duelist");          // Power; key Pressure
+      const asked = () => globalThis.__dialogs.filter((d) => d.buttons?.challenge).length;
+      const demand = async (queue) => { const r = await roll(g, d3, { technique: "demand", size: "costly" }, [15, 3], queue); await settle(); return r; };
+      const open = () => msgs.filter((m) => m.flags?.[SCOPE]?.ability?.open && m.flags[SCOPE].ability.pcId === "abG");
+      const asked0 = asked();
+      const w1 = await demand([]);
+      ok(`the first String they take asks nothing (${w1.grade})`, w1.grade !== "failure" && SS.countOn("abD3", "abG") === 1 && asked() === asked0);
+      await demand(["keep", "later"]);
+      ok(`a second one: the GM is asked whether they use the one they hold — "Not now" keeps it, and no card comes`,
+        asked() === asked0 + 1 && SS.countOn("abD3", "abG") === 1 && open().length === 0);
+      await demand(["keep", "challenge"]);
+      ok(`…a move picked: its card waits for the answer, after the roll's own`,
+        asked() === asked0 + 2 && open().length === 1 && card().flags[SCOPE].ability.abilityId === "challenge" && SS.countOn("abD3", "abG") === 1);
+      await demand(["keep", "challenge"]);
+      ok(`…and while it waits, nothing more is asked`, asked() === asked0 + 2 && open().length === 1);
+      await AB.outcome({ messageId: open()[0].id, choice: "decline" });
+      ok(`…answered: the String is spent, they're quits`, SS.countOn("abD3", "abG") === 0 && open().length === 0 && R.TSLEmotions.has(g, "insecure"));
+      await SS.add("abD3", "abG", 1);
+      await demand(["use"]);
+      ok(`…spent on the roll itself (Strike back), it isn't asked for again`, asked() === asked0 + 2 && SS.countOn("abD3", "abG") === 0);
       game.messages = undefined;
       globalThis.ChatMessage.create = create;
 
@@ -1875,6 +1975,11 @@ if (require.main === module) (async () => {
       const sb = await roll(q, d2, { technique: "demand", size: "costly" }, [15, 3], ["use"]);
       ok(`Power strikes back: −5 after the dice turns a hit into a miss — and no String moves after (${sb.total} vs ${sb.dc})`,
         sb.grade === "failure" && /Strike back/.test(lastCard()) && SS.countOn("abD2", "abQ") === 0 && SS.countOn("abQ", "abD2") === 0 && /no String moves/.test(lastCard()));
+      await SS.add("abD2", "abQ", 1);
+      const n20 = await roll(q, d2, { technique: "demand", size: "costly" }, [20, 3], ["use"]);
+      ok(`…but not on a natural 20: −5 changes nothing there, so it isn't offered and their String stays`, n20.grade === "strong" && !/Strike back/.test(lastCard()) && SS.countOn("abD2", "abQ") === 1);
+      while (SS.countOn("abD2", "abQ")) await SS.spend("abD2", "abQ");
+      while (SS.countOn("abQ", "abD2")) await SS.spend("abQ", "abD2");
       const mt = npc("abM", "martyr");                             // Emotion; key Pressure
       await SS.add("abM", "abQ", 1);
       await roll(q, mt, { technique: "demand", size: "small" }, [16, 2], ["use"]);
