@@ -159,7 +159,7 @@ const NPC_ABILITIES = {
         { id: "no", by: "pc", label: "Evade", result: "{pc} evades: Grieving — the old loss stays unspoken.", fx: [{ emotion: "hopeless" }] },
       ] },
     { id: "silence", when: "beyond", name: "Silence",
-      text: "They shut you out. Until you bring them a truth about yourself, every ask of yours counts as one against their interests (+4 DC).",
+      text: "They shut you out. Until you bring them a truth about yourself, every ask of yours is as hard as one against their interests.",
       outcomes: [
         { id: "ok", by: "pc", label: "So be it", result: "They shut {pc} out: every ask counts as one against their interests until {pc} brings them a truth.", fx: ["silence"] },
       ] },

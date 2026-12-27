@@ -11,6 +11,7 @@ The badges are part of TSL: Social Conflict (CC BY-SA 4.0).
 - `emo-hopeless.svg` — [raining](https://game-icons.net/1x1/lorc/raining.html) by Lorc
 - `string.svg` — [linked-rings](https://game-icons.net/1x1/lorc/linked-rings.html) by Lorc
 - `moment.svg` — [star-swirl](https://game-icons.net/1x1/lorc/star-swirl.html) by Lorc
+- `bond-more.svg` — [three-friends](https://game-icons.net/1x1/delapouite/three-friends.html) by Delapouite
 - `bond-stranger.svg` — [hood](https://game-icons.net/1x1/lorc/hood.html) by Lorc
 - `bond-ally.svg` — [shaking-hands](https://game-icons.net/1x1/delapouite/shaking-hands.html) by Delapouite
 - `bond-friend.svg` — [beer-stein](https://game-icons.net/1x1/lorc/beer-stein.html) by Lorc

@@ -36,6 +36,8 @@ const _TSLVizBase = globalThis.Application ?? foundry?.appv1?.api?.Application;
 const VIZ_SCOPE = "tsl-social-conflict";
 /** A portrait's radius on the board: the 60px disc and its 3px ring. */
 const VIZ_R = 33;
+/** With more lines than this the board says less: labels only for whoever is picked. */
+const VIZ_CROWD = 8;
 
 class TSLSceneVisualizer extends _TSLVizBase {
 
@@ -73,7 +75,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       id: "tsl-scene-visualizer",
-      classes: ["tsl-viz"],
+      classes: ["tsl-viz", "tsl-m3"],
       title: _t("Social Scene"),
       template: null,
       width: 900,
@@ -91,7 +93,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
       mode: key,
       id:      key === "world" ? "tsl-relationship-visualizer" : "tsl-scene-visualizer",
       title:   key === "world" ? _t("Web of Bonds — all relationships") : _t("Social Scene"),
-      classes: ["tsl-viz", key === "world" ? "tsl-viz--world" : "tsl-viz--scene"],
+      classes: ["tsl-viz", "tsl-m3", key === "world" ? "tsl-viz--world" : "tsl-viz--scene"],
     });
     TSLSceneVisualizer._instances[key] = app;
     app.render(true);
@@ -344,8 +346,10 @@ class TSLSceneVisualizer extends _TSLVizBase {
       const a = phase + (i / Math.max(1, list.length)) * Math.PI * 2;
       P.set(n.id, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
     });
-    ring(pcs, pcs.length > 1 ? 120 : 0, -Math.PI / 2);
-    ring(npcs, 250 + npcs.length * 8, -Math.PI / 2 + 0.35);
+    // More people — more room between them, so names and lines don't run into each other.
+    const room = Math.min(1.8, Math.max(1, Math.sqrt(nodes.length / 7)));
+    ring(pcs, pcs.length > 1 ? 120 * room : 0, -Math.PI / 2);
+    ring(npcs, (250 + npcs.length * 8) * room, -Math.PI / 2 + 0.35);
     if (!free.length) return P;
 
     const ids = nodes.map(n => n.id);
@@ -358,7 +362,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
           const a = P.get(ids[i]), b = P.get(ids[j]);
           let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
           if (d2 < 1) { dx = (j - i) || 1; dy = 1; d2 = dx * dx + dy * dy; }
-          const d = Math.sqrt(d2), f = 30000 / d2;
+          const d = Math.sqrt(d2), f = 30000 * room * room / d2;
           F.get(ids[i]).x += (dx / d) * f; F.get(ids[i]).y += (dy / d) * f;
           F.get(ids[j]).x -= (dx / d) * f; F.get(ids[j]).y -= (dy / d) * f;
         }
@@ -367,7 +371,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
         const a = P.get(s), b = P.get(t);
         if (!a || !b) continue;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
-        const f = (d - 200) * 0.05 * w;
+        const f = (d - 200 * room) * 0.05 * w;
         F.get(s).x += (dx / d) * f; F.get(s).y += (dy / d) * f;
         F.get(t).x -= (dx / d) * f; F.get(t).y -= (dy / d) * f;
       }
@@ -375,7 +379,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
       for (const id of ids) {
         if (!isFree.has(id)) continue;
         const f = F.get(id), p = P.get(id);
-        f.x -= (p.x - cx) * 0.012; f.y -= (p.y - cy) * 0.012;   // nobody drifts off
+        f.x -= (p.x - cx) * 0.012; f.y -= (p.y - cy) * 0.016;   // nobody drifts off
         const m = Math.hypot(f.x, f.y), k = m > cap ? cap / m : 1;
         P.set(id, { x: p.x + f.x * k, y: p.y + f.y * k });
       }
@@ -443,15 +447,13 @@ class TSLSceneVisualizer extends _TSLVizBase {
     const lit = this._lit();
     const nodeHtml = nodes.map(nd => {
       const p = this._pos.get(nd.id);
-      const tint = (a) => SOCIAL_TRIADS[a.triad]?.color ?? "#9b6ee8";
       const tag = nd.named
-        ? `<div class="tsl-viz-named" style="--c:${tint(nd.named)}" data-tooltip="${esc(_t("Figured out: {nature} — {description}", { nature: nd.named.label, description: nd.named.description }))}">${esc(nd.named.label)}</div>`
+        ? `<div class="tsl-viz-named" data-tooltip="${esc(_t("Figured out: {nature} — {description}", { nature: nd.named.label, description: nd.named.description }))}">${esc(nd.named.label)}</div>`
         : "";
-      const ring = nd.pc ? "var(--tsl-sway, #e0b45e)" : nd.named ? tint(nd.named) : "rgba(255, 255, 255, 0.28)";
       const emos = nd.emotions.length ? `<div class="tsl-viz-emos">${nd.emotions.map(id => `<img src="${EMOTIONS[id].img}" alt="" data-tooltip="${esc(`${EMOTIONS[id].label} — ${TSLEmotions.effectLine(id)}`)}">`).join("")}</div>` : "";
       const cls = `${nd.pc ? " tsl-viz-node--pc" : ""}${this._sel?.kind === "node" && this._sel.id === nd.id ? " sel" : ""}${lit && !lit.nodes.has(nd.id) ? " dim" : ""}`;
       return `<div class="tsl-viz-node${cls}" data-node="${nd.id}" data-actor-id="${nd.id}" style="left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px">
-        <div class="tsl-viz-disc" style="--ring:${ring}"><img class="tsl-viz-portrait" src="${esc(nd.img)}" alt="" draggable="false"></div>
+        <div class="tsl-viz-disc"><img class="tsl-viz-portrait" src="${esc(nd.img)}" alt="" draggable="false"></div>
         <div class="tsl-viz-name">${esc(nd.name)}</div>
         ${nd.title ? `<div class="tsl-viz-caption">${esc(nd.title)}</div>` : ""}
         ${tag}${emos}
@@ -548,22 +550,30 @@ class TSLSceneVisualizer extends _TSLVizBase {
       if (!p) return "";
       return `<path class="tsl-viz-hold${lit ? (lit.pair(h.from, h.to) ? " lit" : " dim") : ""}" d="${p.d}" marker-end="url(#${arrow})" />`;
     }).join("");
-    return `<defs><marker id="${arrow}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#e0b45e" /></marker></defs>
+    return `<defs><marker id="${arrow}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="tsl-viz-arrow" d="M0,0 L10,5 L0,10 z" /></marker></defs>
       <g class="tsl-viz-lines">${lines}</g><g class="tsl-viz-holdlines">${holds}</g>`;
   }
 
   _chipsHTML() {
     const esc = foundry.utils.escapeHTML;
+    const crowd = this._edges.length > VIZ_CROWD;
     const lit = this._lit();
     const edgeChips = this._edges.map(e => {
       const a = this._pos.get(e.aId), b = this._pos.get(e.bId);
       if (!a || !b) return "";
       const sel = this._sel?.kind === "edge" && this._sel.id === e.key;
       const cls = `${sel ? " sel" : ""}${lit && !lit.pair(e.aId, e.bId) ? " dim" : ""}${e.stranger ? " tsl-viz-edge-chip--bare" : ""}`;
+      // On a crowded board a line says only how deep it runs; pick a person (or the line) and theirs speak in full.
+      if (crowd && !(lit?.pair(e.aId, e.bId))) {
+        if (e.stranger && !e.label) return "";
+        const tip = `<b>${e.stranger ? "" : e.names.map(n => esc(n)).join(" · ")}</b>${e.label ? ` ${esc(e.label)}` : ""}`;
+        return `<div class="tsl-viz-edge-chip tsl-viz-edge-chip--mini${cls}" data-edge="${e.key}" data-tooltip="${esc(tip)}" style="left:${((a.x + b.x) / 2).toFixed(1)}px;top:${((a.y + b.y) / 2).toFixed(1)}px;--edge-col:${e.color}"><span class="tsl-viz-edge-dots">${"●".repeat(e.strength) || "○"}</span></div>`;
+      }
       const head = e.stranger ? "" : `<span class="tsl-viz-edge-type">${e.names.map(n => esc(n)).join(" · ")}</span><span class="tsl-viz-edge-dots">${"●".repeat(e.strength)}${"○".repeat(3 - e.strength)}</span>`;
       return `<div class="tsl-viz-edge-chip${cls}" data-edge="${e.key}" style="left:${((a.x + b.x) / 2).toFixed(1)}px;top:${((a.y + b.y) / 2).toFixed(1)}px;--edge-col:${e.color}">${head}${e.label ? `<span class="tsl-viz-edge-label">${esc(e.label)}</span>` : ""}</div>`;
     }).join("");
     const holdChips = this._holds.map(h => {
+      if (crowd && !lit?.pair(h.from, h.to)) return "";   // the arrow is enough
       const p = this._holdPath(h);
       if (!p) return "";
       const tip = _t("{holder} holds a String on {target}", { holder: game.actors.get(h.from)?.name ?? "?", target: game.actors.get(h.to)?.name ?? "?" });
@@ -589,9 +599,8 @@ class TSLSceneVisualizer extends _TSLVizBase {
     const isGM = game.user.isGM;
     const mayEdit = isGM || actor.isOwner;
     const onBoard = new Set(this._nodes.map(n => n.id));
-    const tint = (a) => SOCIAL_TRIADS[a.triad]?.color ?? "#9b6ee8";
     // The nature, as far as the table knows it (the GM also sees the truth).
-    const nature = nd.named ? `<span class="tsl-viz-named" style="--c:${tint(nd.named)}">${esc(nd.named.label)}</span>`
+    const nature = nd.named ? `<span class="tsl-viz-named">${esc(nd.named.label)}</span>`
       : nd.pc ? "" : `<span class="tsl-viz-dim">${_t("Nature unread")}</span>`;
     const truth = isGM && nd.arch && !nd.named ? `<div class="tsl-viz-p-row tsl-viz-dim">${_t("Their nature (only you see it): {nature}", { nature: esc(nd.arch.label) })}</div>` : "";
     const feels = TSLEmotions.of(actor).map(e => {

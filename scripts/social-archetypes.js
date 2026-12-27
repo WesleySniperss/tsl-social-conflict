@@ -4,10 +4,15 @@
  * v3 data (design: docs/v3-design.md):
  *   APPROACHES  — how the speaker comes at someone: Pressure · Heart · Reason.
  *   SOCIAL_TRIADS — how a nature copes with people (Karen Horney): against
- *                 them (Power), toward them (Emotion), away from them (Order).
- *   SOCIAL_ARCHETYPES — the nine hidden natures. Each opens to one approach
- *                 (its KEY) and closes against one (its WALL); the third is
- *                 plain ground. Each names its PRICE when it says "yes, but",
+ *                 them, toward them, away from them. Three groups of natures;
+ *                 the approaches keep their own names (until 3.26 both said
+ *                 Power · Emotion · Order, and a Martyr "of Emotion" was the
+ *                 one Heart works worst on).
+ *   SOCIAL_ARCHETYPES — the nine hidden natures. On each one approach works
+ *                 best (`key`: advantage), one works worst (`wall`:
+ *                 disadvantage); the third is a normal roll. On screen it says
+ *                 just that — "key" and "wall" are ids (the user, 2026-12-27:
+ *                 «я не розумію що таке ключ»). Each names its PRICE when it says "yes, but",
  *                 pushes back its own way on a "no", and either ends the talk
  *                 or keeps listening after refusing something big. Inside a
  *                 triad all three key/wall pairs differ, so knowing the triad
@@ -24,7 +29,8 @@ const SOCIAL_FENCING_SCOPE = "tsl-social-conflict";
 /**
  * The three APPROACHES. Every maneuver but the Read comes at a person one of
  * these ways. `school` — the bond school that feeds it (+● for a bond of
- * that kind). `cost` — what winning this way costs (talk.js applies it).
+ * that kind). `cost` — what this way costs (talk.js applies it). `who` — the
+ * character who leans this way (their archetype).
  */
 const APPROACHES = {
   pressure: {
@@ -32,15 +38,17 @@ const APPROACHES = {
     gist: "Come at them hard.",
     short: "threats, a challenge, shame",
     examples: "a challenge, a threat, shame, coldness, provocation, shaking their certainty, a higher law",
-    cost: "They give in without a price — but they remember it: they take a String on you, even when you win.",
+    cost: "A “yes” has no price, but they take a String on you: they'll remember who made them.",
+    who: "you take what you want: you push, you dare, you don't back down",
     skills: ["itm", "dec", "prf", "per", "ath"],
   },
   heart: {
     id: "heart", label: "Heart", icon: "fa-heart", color: "#9b6ee8", school: "attention",
     gist: "Go through what they feel.",
-    short: "charm, pity, guilt",
+    short: "praise, pity, guilt",
     examples: "admiration, charm, pity, guilt, jealousy, your own vulnerability",
-    cost: "Your heart is on the table: when it misses, they've seen it — a String on you, on any miss — and their emotion with it.",
+    cost: "A “yes” comes at their price. Any miss shows them your heart: they take a String on you.",
+    who: "you feel people, and you know how to reach them",
     skills: ["per", "prf", "ins", "dec"],
   },
   reason: {
@@ -48,7 +56,8 @@ const APPROACHES = {
     gist: "Go through facts and interest.",
     short: "an argument, proof, an offer",
     examples: "an argument, proof, an offer, one precise question, a puzzle",
-    cost: "\"Yes, but\": they name their price on a plain hit — pay it, or walk away.",
+    cost: "A “yes” comes at their price. A plain miss costs nothing.",
+    who: "you keep a cool head, and always have something to offer",
     skills: ["per", "inv", "ins", "his", "dec"],
   },
 };
@@ -60,22 +69,23 @@ const APPROACH_ORDER = ["pressure", "heart", "reason"];
  */
 const SOCIAL_TRIADS = {
   power: {
-    id: "power", label: "Power", icon: "fa-chess-king", color: "#e8557a", horney: "against people",
-    hint: "Moving AGAINST people (Karen Horney): control, rivalry, standing. Tyrant · Schemer · Duelist.",
+    id: "power", label: "Against people", color: "#e8557a",
+    gist: "they push, compete, hold power",
   },
   attention: {
-    id: "attention", label: "Emotion", icon: "fa-heart", color: "#9b6ee8", horney: "toward people",
-    hint: "Moving TOWARD people: attention, affection, the need to be seen. Martyr · Idol · Caretaker.",
+    id: "attention", label: "Toward people", color: "#9b6ee8",
+    gist: "they need to be seen, loved, needed",
   },
   order: {
-    id: "order", label: "Order", icon: "fa-scale-balanced", color: "#55b8e8", horney: "away from people",
-    hint: "Moving AWAY from people: rules, knowledge, ledgers. Zealot · Hermit · Broker.",
+    id: "order", label: "Away from people", color: "#55b8e8",
+    gist: "they trust rules, knowledge and ledgers more than anyone",
   },
 };
 
 /**
- * The nine natures. `key` / `wall` are approach ids; `keyText` / `wallText`
- * say how that looks in a scene. `price` — what they want in return when they
+ * The nine natures. `key` — the approach that works best on them, `wall` — the
+ * one that works worst; `keyText` / `wallText` say how that looks in a scene,
+ * `why` — in one line, why these two. `price` — what they want in return when they
  * say "yes, but" (`string: true` = paying it hands them a String on you).
  * `press` — how they hit back when you miss; `hurts` — the emotion that
  * leaves on whoever missed against them. `audience` — what witnesses
@@ -87,7 +97,7 @@ const SOCIAL_TRIADS = {
  * "after a no" stance of before 3.18 is gone: the user, 2026-11-14.)
  */
 const SOCIAL_ARCHETYPES = [
-  // ── Power — against people ──────────────────────────────────────────────────
+  // ── Against people ──────────────────────────────────────────────────
   {
     id: "tyrant",
     label: "Tyrant",
@@ -101,6 +111,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "frightened",
     audience: -2,
     audienceWhy: "never bend where their people can see",
+    why: "Lives on admiration. Meets force with force.",
     description: "Control-focused antagonist who resists force and bends only to praise.",
     hint: "Feed the ego, never confront it head-on. Flattery opens doors; threats slam them shut.",
     psych: "The authoritarian, power-hungry narcissist. Psychoanalysis reads the need for control as armour over a fear of being small; studies of ingratiation find praise works on the powerful even when they suspect it — which is how courts always handled kings.",
@@ -125,6 +136,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "insecure",
     audience: -2,
     audienceWhy: "deal only behind closed doors",
+    why: "Reaches for your weakness like bait. In an argument, always a move ahead.",
     description: "A covert manipulator — patient, cynical, always three moves ahead.",
     hint: "Let them think they're winning. Show weakness and they reach for the bait; corner them with logic and they slip away.",
     psych: "Machiavellianism — one of the 'Dark Triad' traits (Christie & Geis's Mach scale): strategic, cynical, emotionally cool. High scorers feel little guilt and stay calm, even convincing, when cornered with questions.",
@@ -149,6 +161,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "angry",
     audience: 2,
     audienceWhy: "an audience turns it into a challenge they must answer",
+    why: "Can't let a challenge go. Despises pity.",
     description: "A proud contender who must answer any worthy challenge — and despises cheap tricks.",
     hint: "Honor is the lever. A worthy challenge excites them; playing weak earns only contempt.",
     psych: "Wilhelm Reich's 'phallic-narcissistic' character: proud, competitive, made for an audience — and vindictive when shamed. Honour cultures run on the same rule: your face in public is everything.",
@@ -161,7 +174,7 @@ const SOCIAL_ARCHETYPES = [
     ],
   },
 
-  // ── Emotion — toward people ─────────────────────────────────────────────────
+  // ── Toward people ─────────────────────────────────────────────────
   {
     id: "martyr",
     label: "Martyr",
@@ -175,6 +188,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "guilty",
     audience: 2,
     audienceWhy: "a sacrifice only counts if someone sees it",
+    why: "Does what's demanded: “who else, if not me”. Sympathy only feeds the suffering.",
     description: "Seeks attention through suffering and recoils from sympathy.",
     hint: "Sympathy feeds the martyrdom. Starve them of attention — it is the only currency they fear losing.",
     psych: "The masochistic (self-defeating) character of psychoanalysis — Irvin Yalom's 'help-rejecting complainer'. Suffering is how they keep people close: being SEEN to suffer matters more than being helped.",
@@ -199,6 +213,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "insecure",
     audience: 2,
     audienceWhy: "perform generosity for the room",
+    why: "Can't resist adoration. Hears criticism as a slap.",
     description: "Thrives on worship and resists attacks on their ego.",
     hint: "Worship works, criticism doesn't. They cannot resist adoration — or forgive doubt.",
     psych: "The histrionic, grandiose-narcissistic style: they live on admiration ('narcissistic supply'). Criticism isn't heard as information but as an attack — and answered with narcissistic rage.",
@@ -223,6 +238,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "guilty",
     audience: 0,
     audienceWhy: "give the same, whoever is watching",
+    why: "Lives to be needed. A bargain is an insult.",
     description: "Needs to be needed. Obligation and guilt move them; a bargain insults them.",
     hint: "They need to be needed. Make your hurt their responsibility and they move to fix it; offer them a bargain and you insult them.",
     psych: "The dependent character — John Bowlby's 'compulsive caregiving': worth is earned by being needed. High guilt-proneness: they feel responsible for everyone's pain.",
@@ -235,7 +251,7 @@ const SOCIAL_ARCHETYPES = [
     ],
   },
 
-  // ── Order — away from people ────────────────────────────────────────────────
+  // ── Away from people ────────────────────────────────────────────────
   {
     id: "dogmatic",
     label: "Zealot",   // id stays "dogmatic" (saved data)
@@ -249,6 +265,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "angry",
     audience: -2,
     audienceWhy: "can't be seen to bend the rule",
+    why: "Fears doubt, and obeys a higher law. Can't be out-argued.",
     description: "Trusts rules and ritual more than people — certainty is their armour, and doubt the crack in it.",
     hint: "Don't argue — logic is their home ground. Make them unsure, then hand them a higher rule to cling to. A bribe is an insult.",
     psych: "The obsessive character: rules, ritual and certainty hold anxiety at bay. Classic psychoanalysis names the obsessive's torment as doubt itself ('folie du doute') — and the relief as a higher rule to obey.",
@@ -273,6 +290,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "hopeless",
     audience: -2,
     audienceWhy: "close up in a crowd",
+    why: "Values knowledge and a precise question. Shuts the door on shouting.",
     description: "Withdrawn and wary, they can be drawn out by clever reasoning.",
     hint: "Bring puzzles, not pressure. They open up for knowledge and shut down for shouting.",
     psych: "The schizoid character (Nancy McWilliams): withdrawn, observant, a rich inner life; the deepest fear is being engulfed or exposed — known while not knowing.",
@@ -297,6 +315,7 @@ const SOCIAL_ARCHETYPES = [
     hurts: "hopeless",
     audience: -2,
     audienceWhy: "never deal with witnesses",
+    why: "Counts the profit. Feelings aren't in the ledger.",
     description: "A pragmatist who trusts contracts over feelings and weighs every word for profit.",
     hint: "Everything is a trade. Put a real offer on the table; sentiment discounts nothing.",
     psych: "Erich Fromm's 'marketing orientation': people, favours and loyalty as goods on a market. Reciprocity — Cialdini's first principle of influence — is their native language.",
@@ -2333,14 +2352,14 @@ const PROFILE_POINTS = [
     label: "Desire",
     icon: "fa-gem",
     placeholder: "What do they want above all?",
-    hint: "What they want above all. A LEVER: once the party knows it, an ask that dangles it gets +2.",
+    hint: "What they want above all. Once the party knows it, words that dangle it get +2.",
   },
   {
     id: "fear",
     label: "Fear",
     icon: "fa-ghost",
     placeholder: "What do they dread losing or facing?",
-    hint: "What they dread. A LEVER: once the party knows it, an ask that presses it gets +2.",
+    hint: "What they dread. Once the party knows it, words that press on it get +2.",
   },
   {
     id: "mask",          // saved data keeps the id
@@ -2497,7 +2516,7 @@ const KNOWN_FACTS = ["desire", "fear", "key", "wall", "price", "audience"];
 const PERSONAL_FACTS = ["desire", "fear"];
 
 /**
- * Leanings — how a player character reaches for people: dots spread across the
+ * The archetype — how a player character reaches for people: dots spread across the
  * three approaches (kept by the approach's school: power · attention · order),
  * TRIAD_POINT_POOL in all, at most LEANING_MAX in one. Each dot is +1 on a
  * maneuver that comes at someone that way (a lie: the way it's told). Restored
@@ -2505,6 +2524,80 @@ const PERSONAL_FACTS = ["desire", "fear"];
  */
 const TRIAD_POINT_POOL = 4;
 const LEANING_MAX = 3;
+
+/**
+ * "Are they telling the truth?" — only the GM knows; one click on the card says
+ * it, and one of these says what the players saw. By the answer, not by the
+ * nature: the way a lie shows would name the nature.
+ */
+const TRUTH_HINTS = {
+  yes: [
+    "The words come easily, and in no particular order — the way memory does.",
+    "They look at you while they say it, and don't check whether you believe them.",
+    "They add a detail that does them no credit.",
+    "Asked again, they say it differently — and it's the same thing.",
+    "Their hands are still.",
+    "They're a little annoyed at being doubted, and then it passes.",
+    "They pause to remember, not to choose.",
+    "The voice stays where it was before you asked.",
+    "They correct themselves on something small that didn't matter.",
+    "They say it once and leave it there.",
+    "There's no relief in them when you nod.",
+    "They answer the question you asked, and not the one beside it.",
+    "They'd clearly rather it weren't so.",
+    "They stop where they stop knowing: “the rest I didn't see.”",
+    "They breathe out and say it plainly.",
+    "Others in the room don't look up — nothing in it surprises them.",
+    "They wait for your next question instead of guessing it.",
+    "The story has loose ends, and they don't hurry to tie them.",
+    "They look at the place where it happened, as if it were still there.",
+    "It costs them something to say it, and they say it anyway.",
+  ],
+  no: [
+    "The answer comes a heartbeat too early.",
+    "It's a good story, with nothing in it you could check.",
+    "They repeat your question before they answer it.",
+    "They tell it in order, from the first word to the last, like a lesson learned.",
+    "Their eyes go to the door, then back to you.",
+    "They smile with the mouth alone.",
+    "They say “honestly” — nobody had asked for that.",
+    "A thumb rubs at a ring, a cuff, the rim of the cup.",
+    "They watch your face for how it's landing.",
+    "The voice climbs half a tone and stays there.",
+    "They answer a question you didn't ask.",
+    "Someone behind them looks down at their boots.",
+    "They're offended too soon.",
+    "There are far more details than anyone remembers.",
+    "They swallow before the name.",
+    "They step back, half a step, without noticing.",
+    "Asked again, they use the very same words.",
+    "They turn it into a joke, and don't laugh.",
+    "They wrap it up quickly, and offer you a drink.",
+    "When you nod, their shoulders come down.",
+  ],
+  part: [
+    "Every word is chosen, and one is missing.",
+    "It's true as far as it goes. It stops one step before the end.",
+    "They say what happened, and not who was there.",
+    "“That's all I can tell you.” Can — not know.",
+    "They look relieved when you ask about something else.",
+    "The story jumps from evening straight to morning.",
+    "They answer honestly, and then add something that turns you aside.",
+    "They're careful with one name in particular.",
+    "They begin a sentence, and finish a different one.",
+    "They glance at someone before going on, as if for leave.",
+    "What they say is so. How they say it asks you to stop there.",
+    "They say “we” all the way through, and once “I”.",
+    "They tell you the price, and not what was bought.",
+    "They wait for you to ask the next question — and are glad when you don't.",
+    "A half-truth sits in them like a stone in a shoe.",
+    "They nod along to your guess a little too willingly.",
+    "They stress the part that's true.",
+    "They don't lie. They count on your not noticing the gap.",
+    "“As far as I know,” they say — and they know further.",
+    "They've told you the smaller of two secrets.",
+  ],
+};
 
 class SocialArchetypeManager {
   static getFlagScope() { return SOCIAL_FENCING_SCOPE; }
@@ -2525,8 +2618,29 @@ class SocialArchetypeManager {
     return SOCIAL_ARCHETYPES.find(a => a.id === id) ?? null;
   }
 
+  /**
+   * Their nature — the one the GM chose, or else the one they were born with:
+   * by their id, so every client sees the same with nothing written. Until 3.26
+   * an NPC nobody had set up had none, and a Read that hit told the players
+   * nothing at all (the user, 2026-12-27: «якщо інсайтити коли в графах пусто
+   * то воно нічого не відкриває»; ten NPCs of thirteen in their world had none).
+   */
   static getArchetype(actor) {
-    return SocialArchetypeManager.getArchetypeById(SocialArchetypeManager.getActorData(actor).archetypeId);
+    return SocialArchetypeManager.getArchetypeById(SocialArchetypeManager.getActorData(actor).archetypeId)
+      ?? SocialArchetypeManager.bornNature(actor);
+  }
+
+  /** Did the GM choose this nature (or is it the one that fell to them)? */
+  static natureChosen(actor) {
+    return !!SocialArchetypeManager.getArchetypeById(SocialArchetypeManager.getActorData(actor).archetypeId);
+  }
+
+  /** The nature that falls to an NPC nobody chose one for. Player characters have none. */
+  static bornNature(actor) {
+    if (!actor?.id || SocialArchetypeManager.isPC(actor)) return null;
+    let h = 0;
+    for (const ch of String(actor.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return SOCIAL_ARCHETYPES[h % SOCIAL_ARCHETYPES.length];
   }
 
   /** What witnesses do to an ask: +2 they bend, −2 they harden, 0 nothing. */
@@ -2634,12 +2748,12 @@ class SocialArchetypeManager {
   static _leanChange(skillKey, n) {
     if (game.system?.id !== "a5e") return { key: `system.skills.${skillKey}.bonuses.check`, mode: 2, value: `+${n}`, priority: 20 };
     return { key: "flags.a5e.effects.bonuses.skills", mode: 0, priority: 20,
-      value: JSON.stringify({ label: _t("Leanings"), formula: `${n}`, default: true, img: "icons/svg/upgrade.svg",
+      value: JSON.stringify({ label: _t("Archetype"), formula: `${n}`, default: true, img: "icons/svg/upgrade.svg",
         context: { skills: [skillKey], passiveOnly: false, requiresProficiency: false } }) };
   }
 
   /**
-   * Keep the one "Leanings" effect on a character's sheet in step with their
+   * Keep the one "Archetype" effect on a character's sheet in step with their
    * dots: +1 a dot to the social checks of each triad (TRIAD_SKILLS). Removed
    * when there are no dots. The owner or the GM writes it.
    */
@@ -2654,13 +2768,13 @@ class SocialArchetypeManager {
     }
     const old = (actor.effects ?? []).filter(e => e.flags?.[SOCIAL_FENCING_SCOPE]?.triadBonus);
     // Compared by what the flag says was written — v14 reshapes `changes`, so they're never read back.
-    const sig = `${game.system?.id}|${Object.entries(sheet).map(([k, n]) => `${k}${n}`).sort().join(",")}`;
+    const sig = `${game.system?.id}|v2|${Object.entries(sheet).map(([k, n]) => `${k}${n}`).sort().join(",")}`;
     if (old.length === 1 && changes.length && old[0].flags[SOCIAL_FENCING_SCOPE].triadBonus.sig === sig) return;
     if (old.length) await actor.deleteEmbeddedDocuments("ActiveEffect", old.map(e => e.id));
     if (!changes.length) return;
     await actor.createEmbeddedDocuments("ActiveEffect", [{
-      name: _t("Leanings"), img: "icons/svg/upgrade.svg", origin: `module.${SOCIAL_FENCING_SCOPE}`, disabled: false, changes,
-      description: _t("Your Leanings sharpen everyday checks: {list} — on every check with that skill, social maneuvers too.", { list: lines.join(", ") }),
+      name: _t("Archetype"), img: "icons/svg/upgrade.svg", origin: `module.${SOCIAL_FENCING_SCOPE}`, disabled: false, changes,
+      description: _t("Your archetype sharpens everyday checks: {list} — on every check with that skill, social maneuvers too.", { list: lines.join(", ") }),
       flags: { [SOCIAL_FENCING_SCOPE]: { triadBonus: { sig, sheet } } },
     }]);
   }
@@ -2838,7 +2952,13 @@ class SocialArchetypeManager {
    * Null when the nature has none for it.
    */
   static pickHintKey(archId, fact, seen = []) {
-    const pool = (typeof READ_HINTS !== "undefined" ? READ_HINTS[archId]?.[fact] : null) ?? [];
+    return SocialArchetypeManager._pickFresh((typeof READ_HINTS !== "undefined" ? READ_HINTS[archId]?.[fact] : null) ?? [], seen);
+  }
+
+  /** What the players see once the GM has said whether it's true ("yes" | "no" | "part") — a line of TRUTH_HINTS. */
+  static pickTruthKey(answer, seen = []) { return SocialArchetypeManager._pickFresh(TRUTH_HINTS[answer] ?? [], seen); }
+
+  static _pickFresh(pool, seen) {
     const fresh = pool.filter(l => !seen.includes(l));
     const from = fresh.length ? fresh : pool;
     return from.length ? from[Math.floor(Math.random() * from.length)] : null;

@@ -3,7 +3,9 @@
  *
  * v3 — EMOTIONS (design: docs/v3-design.md §3).
  *
- * Five emotions: Angry, Frightened, Guilty, Ashamed, Grieving (since 3.23 —
+ * Five emotions: Angry, Frightened, Guilty, Ashamed, Grieving (three that lift —
+ * Proud, Joyful, Hopeful — were built for 3.26 and dropped before release: the
+ * user, 2026-12-27: «позитивні прибери, вони якось не пасують»; since 3.23 —
  * the user's own Anger and Fear, 2026-11-20: «гнів — розбити щось, зламати чи
  * образити… переляк — перевага на персепшн, дізенгейдж за бонус…»; Shame for
  * Insecurity, «невпевненість — приниження… необхідна якась підтримка»; Grief
@@ -108,7 +110,8 @@ const TSL_ICONS = "modules/tsl-social-conflict/icons/glyphs";
  *   `flawSight` — the flaw counts only while the one who caused it is in sight.
  *   `power` — once per short rest (`fx: "attack"`: one attack with advantage;
  *     no fx — the table plays it).
- *   `opens` — the approach that plays on it in someone else: advantage, for anyone.
+ *   `opens` — the approach that plays on it in someone else: advantage, for
+ *     anyone; `opensWhy` — why that one (`opensText` says both).
  *   `comfort` — a friend's comfort IS its drive done (Shame, Grief): Inspiration.
  *   `drive` — what it pushes you to, as a compulsion does; `clear` — when it's
  *     done (the GM says so: it goes, with Inspiration).
@@ -121,7 +124,7 @@ const EMOTIONS = {
     flaw: ["skill:ins", "skill:prc"],  flawText: "Insight and Perception with disadvantage — you see only the one who angered you",
     edgeShort: "Intimidation", flawShort: "Insight, Perception",
     power: { label: "Fury", text: "one attack with advantage", fx: "attack" },
-    opens: "pressure", opensText: "Pressure against them rolls with advantage — they bite at the bait",
+    opens: "pressure", opensWhy: "they bite at the bait",
     drive: "Outburst", clear: "Smash or break something — or insult the one who angered you.",
   },
   frightened: {
@@ -132,7 +135,7 @@ const EMOTIONS = {
     flaw: ["save:wis"],                flawText: "Wisdom saves with disadvantage while what frightened you is in sight",
     flawSight: true,
     edgeShort: "Perception, Disengage", flawShort: "Wisdom saves",
-    opens: "pressure", opensText: "Pressure against them rolls with advantage — threats land",
+    opens: "pressure", opensWhy: "threats land",
     drive: "Escape", clear: "Get away from what frightened you, somewhere safe — or give in to it.",
   },
   guilty: {
@@ -142,7 +145,7 @@ const EMOTIONS = {
     flaw: ["skill:dec"],               flawText: "Deception with disadvantage — the lie sticks in your throat",
     edgeShort: "Insight", flawShort: "Deception",
     power: { label: "Take the blow", text: "as a reaction, take a hit meant for an ally within 5 ft" },
-    opens: "heart", opensText: "Heart against them rolls with advantage — they want to make amends",
+    opens: "heart", opensWhy: "they want to make amends",
     drive: "Atonement", clear: "Do something real for the one you wronged: confess, repay, protect them.",
   },
   insecure: {
@@ -152,7 +155,7 @@ const EMOTIONS = {
     flaw: ["num:attack:-1", "num:save:-1"], flawText: "−1 to attack rolls and saving throws — you doubt your every move",
     edgeShort: "Stealth", flawShort: "attacks −1, saves −1",
     power: { label: "Vanish", text: "Hide as a bonus action" },
-    opens: "heart", opensText: "Heart against them rolls with advantage — they crave approval",
+    opens: "heart", opensWhy: "they crave approval",
     comfort: true,
     drive: "Support", clear: "Someone close stands by you — in word or deed.",
   },
@@ -162,12 +165,15 @@ const EMOTIONS = {
     edge: ["immune:frightened"],       edgeText: "nothing can frighten you — the worst has happened; immune to the Frightened condition",
     flaw: ["init", "skill:per"],       flawText: "initiative and Persuasion with disadvantage — no strength left, no faith in your words",
     edgeShort: "can't be frightened", flawShort: "initiative, Persuasion",
-    opens: "reason", opensText: "Reason against them rolls with advantage — they'll take any way out",
+    opens: "reason", opensWhy: "they'll take any way out",
     comfort: true,
     drive: "Mourning", clear: "Let someone comfort you — or honour what you lost.",
   },
 };
 const EMOTION_ORDER = ["angry", "frightened", "guilty", "insecure", "hopeless"];
+for (const e of Object.values(EMOTIONS)) Object.defineProperty(e, "opensText", {
+  get() { return _t("{approach} against them rolls with advantage — {why}", { approach: APPROACHES[this.opens].label, why: this.opensWhy }); },
+});
 
 /** A system condition's own part of an effect — its fixed id (so its HUD and panels know it), name, icon — and its rule as text: a5e's comes as a key, dnd5e's as a page of its rules. */
 function tslConditionData(c) {
@@ -176,6 +182,13 @@ function tslConditionData(c) {
     data: { ...(c._id ? { _id: c._id } : {}), name: loc(c.name), img: c.img, statuses: [c.id, ...(c.statuses ?? [])] },
     said: c.description ? loc(c.description) : c.reference ? `@Embed[${c.reference} inline]` : "",
   };
+}
+
+/** Creation data as an update: v14 keeps the changes in `system`, each with a `type` instead of a `mode`. */
+function tslEffectUpdate({ changes, ...data }) {
+  if (!globalThis.CONST?.ACTIVE_EFFECT_SHOW_ICON) return { ...data, changes };
+  const TYPES = ["custom", "multiply", "add", "downgrade", "upgrade", "override"];
+  return { ...data, system: { ...(data.system ?? {}), changes: (changes ?? []).map(({ mode, ...ch }) => ({ ...ch, type: TYPES[mode] })) } };
 }
 
 /** The skills an emotion's spec names (the talk rolls one of them). */
@@ -209,7 +222,7 @@ class TSLEmotions {
    */
   static _body(actor) {
     if (!actor || actor.isToken) return actor;
-    const theirs = (globalThis.canvas?.tokens?.placeables ?? []).filter(t => t?.document?.actorLink === false && t.actor && t.actor !== actor && t.actor.id === actor.id);
+    const theirs = (globalThis.canvas?.tokens?.placeables ?? []).filter(t => t?.document?.actorLink === false && (t.document.actorId ?? actor.id) === actor.id && t.actor && t.actor !== actor && t.actor.id === actor.id);
     return theirs.length === 1 ? theirs[0].actor : actor;
   }
 
@@ -384,8 +397,8 @@ class TSLEmotions {
    * Bring an actor's emotions up to date (the active GM, on load): ones made
    * before are written anew, with what they give, take and drive to now — one
    * at a time (of several, the newest stays), keeping who caused it and
-   * whether its power is spent. The scars of 3.18–3.21 go. Returns how many
-   * were rewritten or dropped.
+   * whether its power is spent. The scars of 3.18–3.21 go, and any emotion the
+   * module no longer has. Returns how many were rewritten or dropped.
    */
   static async sync(actor) {
     const old = [], fresh = [];
@@ -402,7 +415,7 @@ class TSLEmotions {
     }
     for (const fx of actor?.effects ?? []) {
       const f = fx.flags?.[EMOTION_SCOPE];
-      if (f?.scar || (f?.emotionPart && f.emotionPart.fx !== EMOTION_FX_VERSION)) old.push(fx.id);
+      if (f?.scar || (f?.emotion && !EMOTIONS[f.emotion.id]) || (f?.emotionPart && f.emotionPart.fx !== EMOTION_FX_VERSION)) old.push(fx.id);
     }
     if (!old.length) return 0;
     await actor.deleteEmbeddedDocuments("ActiveEffect", old);
@@ -445,13 +458,22 @@ class TSLEmotions {
    * carries. `all: false` leaves a spell's own effect alone (what the module
    * does by itself: a new emotion, a long rest). Returns how many went.
    */
-  static async _drop(actor, ids, { all = true } = {}) {
+  static async _drop(actor, ids, { all = true, keep = null } = {}) {
     let n = 0;
     for (const holder of new Set([actor, TSLEmotions._body(actor)])) {
-      const gone = [...new Set(ids.flatMap(id => TSLEmotions._effectIds(holder, id, { all })))];
+      const gone = [...new Set(ids.flatMap(id => TSLEmotions._effectIds(holder, id, { all })))].filter(id => id !== keep);
       if (gone.length) { await holder.deleteEmbeddedDocuments("ActiveEffect", gone); n += gone.length; }
     }
     return n;
+  }
+
+  /** Of the emotions a new one pushes out, the effect it can be written into: ours, on the actor itself, with no fixed id. */
+  static _spare(actor, out) {
+    for (const x of out) {
+      const fx = EMOTIONS[x.id].condition ? null : TSLEmotions._fx(actor, x.effectId);
+      if (fx?.flags?.[EMOTION_SCOPE]?.emotion) return fx.id;
+    }
+    return null;
   }
 
   /** One of their effects by id (a Collection in Foundry, a list elsewhere). */
@@ -493,14 +515,30 @@ class TSLEmotions {
     if (feels.some(x => x.id === id)) return { id, added: false, replaced: null };
     if (TSLEmotions.immune(actor, id)) return { id, added: false, immune: true, replaced: null };
     const out = feels.filter(x => !x.foreign);
+    const data = TSLEmotions.effectData(id, { by, on: actor.id });
+    // Another one in its place: the same effect, rewritten — one change on the actor instead of two
+    // (each one rebuilds every token of theirs on the map). Not where a system condition's fixed id is in it.
+    const spare = data._id ? null : TSLEmotions._spare(actor, out);
     // …and any copy of this one left on the actor when it was taken off the token alone: its fixed id must be free.
-    await TSLEmotions._drop(actor, [...out.map(x => x.id), id], { all: false });
-    await TSLEmotions._put(actor, TSLEmotions.effectData(id, { by, on: actor.id }), () => TSLEmotions.has(actor, id));
+    await TSLEmotions._drop(actor, [...out.map(x => x.id), id], { all: false, keep: spare });
+    if (spare) {
+      await actor.updateEmbeddedDocuments("ActiveEffect", [{ ...tslEffectUpdate(data), _id: spare }]);
+      const body = TSLEmotions._body(actor);
+      if (body !== actor && !TSLEmotions.has(actor, id)) await TSLEmotions._create(body, data);
+    } else await TSLEmotions._put(actor, data, () => TSLEmotions.has(actor, id));
     return { id, added: true, replaced: out[0]?.id ?? null };
   }
 
   /** "{name} can't be frightened." — for a card, when an emotion doesn't take. */
   static immuneLine(actor) { return _t("{name} can't be frightened.", { name: foundry.utils.escapeHTML(actor?.name ?? "") }); }
+
+  /** An emotion that landed, in full, for a card: what it gives and takes, and where it drives. */
+  static landedLine(actor, id) {
+    const esc = foundry.utils.escapeHTML, e = EMOTIONS[id];
+    return _t("{img} {name} is <b>{emotion}</b> — {what} It drives to <b>{drive}</b>: {clear} Until that's done, or a long rest.", {
+      img: `<img class="tsl-emo-ico" src="${e.img}" alt="">`, name: esc(actor.name), emotion: e.label, what: esc(TSLEmotions.effectLine(id)),
+      drive: esc(e.drive), clear: esc(e.clear) });
+  }
 
   /** What it does, in one line for a card: "{theme}: {edge}; {flaw}." */
   static effectLine(id) {
@@ -785,6 +823,7 @@ class TSLEmotions {
     const here = new Set(tokens.map(t => t.actor?.id).filter(Boolean));
     for (const a of game.actors?.contents ?? [...(game.actors ?? [])]) {
       const parts = (a.effects?.contents ?? [...(a.effects ?? [])]).filter(fx => fx.flags?.[EMOTION_SCOPE]?.emotionPart);
+      if (!parts.length && !here.has(a.id)) continue;   // not on this map, and nothing to take off
       const f = TSLEmotions.of(a).find(e => EMOTIONS[e.id].flawSight && TSLEmotions._source(e.by, a.id));
       const want = f && here.has(a.id) && here.has(f.by) ? f.id : null;
       if (!want && !parts.length) continue;

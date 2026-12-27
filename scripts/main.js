@@ -65,10 +65,15 @@ Hooks.once("init", () => {
     onChange: () => { try { TSLBondAuras.refresh(); } catch { /* not ready */ } },
   });
 
-  // Cards that wait for an answer: an NPC's pull on a String; a player's "acted it out" for the GM to confirm.
+  // The DC on a roll's card, for the GM alone; and cards that wait for an answer: an NPC's pull on a
+  // String, "is it true?", a player's "acted it out" for the GM to confirm.
   Hooks.on("renderChatMessageHTML", (message, html) => {
     try { TSLAbilities.bindCard(message, html); }
     catch (err) { console.warn("TSL | ability card:", err); }
+    try { TSLTalk.bindDc(message, html); }
+    catch (err) { console.error("TSL | DC on the card failed:", err); }
+    try { TSLTalk.bindTruthCard(message, html); }
+    catch (err) { console.error("TSL | truth card failed:", err); }
     try { TSLEmotions.bindLetGoCard(message, html); }
     catch (err) { console.warn("TSL | let-go card:", err); }
   });
@@ -177,6 +182,33 @@ async function migrateToV3() {
 // The system's own Frightened is our Fear: whoever puts it on — the HUD, a spell — it's one status.
 Hooks.on("preCreateActiveEffect", (fx) => {
   try { TSLEmotions.adopt(fx); } catch (err) { console.error("TSL | Fear and the system's Frightened:", err); }
+});
+
+/**
+ * A change on an NPC reaches every unlinked token of theirs — on every scene.
+ * Foundry (v14) builds a token's own copy of the actor only when something asks
+ * for it, but that very change asks for all of them: an NPC with 34 tokens froze
+ * the world for 5 s on one click of an emotion, 11 s when one replaced another
+ * (measured 2026-12-27; the user: «здається були фрізи коли я натискав стани і
+ * відчуття»). A copy nobody has built yet has nothing to refresh: it is made
+ * from the actor as it is by then. Those on the map in view, and any already
+ * built, are refreshed as before. v13 has no lazy copies: nothing changes there.
+ */
+function tslLeaveUnbuiltTokensAlone() {
+  const cls = globalThis.CONFIG?.Token?.documentClass;
+  if (typeof cls?.prototype?._onUpdateBaseActor !== "function" || !("isLazyDelta" in cls.prototype)) return;
+  const skip = (token) => token.isLazyDelta && !token.parent?.isView;
+  if (globalThis.libWrapper?.register && game.modules.get("lib-wrapper")?.active) {
+    libWrapper.register(TSL_SCOPE, "CONFIG.Token.documentClass.prototype._onUpdateBaseActor",
+      function (wrapped, ...args) { if (!skip(this)) return wrapped(...args); }, "MIXED");
+    return;
+  }
+  const was = cls.prototype._onUpdateBaseActor;
+  cls.prototype._onUpdateBaseActor = function (...args) { if (!skip(this)) return was.apply(this, args); };
+}
+Hooks.once("setup", () => {
+  try { tslLeaveUnbuiltTokensAlone(); }
+  catch (err) { console.error("TSL | lazy token copies:", err); }
 });
 
 // The emotions join the Token HUD's status palette (after every system has set its own).

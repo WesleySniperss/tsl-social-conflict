@@ -43,6 +43,8 @@ console.log("TSL | Loading bond-powers.js...");
 
 const BOND_POWER_SCOPE   = "tsl-social-conflict";
 const BOND_AURA_IMG      = "icons/svg/aura.svg";
+const BOND_MORE_IMG      = "modules/tsl-social-conflict/icons/glyphs/bond-more.svg";
+const BOND_STATUS_MAX    = 3;    // bonds in reach with a status of their own; with more people close by, the rest fold into one
 const BOND_NEAR_FALLBACK = 15;   // ft: "in reach" when the auras are off — the bond still shows
 const BOND_AURA_CAP      = 3;    // what all the bonds in reach can add to one lever, or take from it
 
@@ -222,7 +224,7 @@ class TSLBondAuras {
     if (gives) lines.push(`<b>${esc(type.aura.label)}</b>: ${esc(gives)}`);
     const theirs = TSLBondStore.find(partner.id, actor.id);
     const g = theirs ? (SocialArchetypeManager.getBondType(theirs.type).guard ?? 0) * TSLBondStore.getStrength(partner.id, actor.id) : 0;
-    if (g) lines.push(esc(g < 0 ? _t("their guard is down for you: DC −{n}", { n: -g }) : _t("they're wary of you: DC +{n}", { n: g })));
+    if (g) lines.push(esc(g < 0 ? _t("their guard is down for you: they're easier to move") : _t("they're wary of you: they're harder to move")));
     // Everything about the bond sits in the status's own text — the platform shows it wherever it shows
     // a status (a5e: the Effects Panel's tooltip): the Strings both ways, the ●● ability, the ●●● signature.
     if (TSLStringStore.countOn(actor.id, partner.id) > 0) lines.push(`<i class="fas fa-check"></i> ${esc(_t("String on them"))}`);
@@ -244,6 +246,28 @@ class TSLBondAuras {
       data.system?.effectType ?? null, data.changes.map(c => `${c.key}|${c.mode}|${c.value}`)]);
     data.flags = { [BOND_POWER_SCOPE]: { bondStatus: { partnerId: partner.id, type: type.id, strength: str, sig } } };
     return data;
+  }
+
+  /**
+   * What an actor's token carries: [{ key, data }] — a status for each bond in
+   * reach, but never a wall of icons: with more than BOND_STATUS_MAX + 1 people
+   * close by, the deepest few keep their own and the rest fold into one, with
+   * all they give (the user, 2026-12-27: «що якщо буде… забагато зв'язків?»).
+   */
+  static statuses(actor, want) {
+    const one = (w) => ({ key: w.partner.id, data: TSLBondAuras.statusData(actor, w) });
+    if (want.length <= BOND_STATUS_MAX + 1) return want.map(one);
+    const byDepth = [...want].sort((a, b) => (b.str - a.str) || (a.partner.name ?? "").localeCompare(b.partner.name ?? ""));
+    const own = byDepth.slice(0, BOND_STATUS_MAX), rest = byDepth.slice(BOND_STATUS_MAX).map(one);
+    const name = _t("{n} more bonds close by", { n: rest.length });
+    const data = {
+      name, img: BOND_MORE_IMG, tint: null,
+      description: rest.map(r => `<b>${foundry.utils.escapeHTML(r.data.name)}</b>${r.data.description ? `<br>${r.data.description}` : ""}`).join("<br>"),
+      changes: rest.flatMap(r => r.data.changes), statuses: ["tsl-bond-more", TSL_STATUS_MARK], ...tslShowIcon(true),
+    };
+    const sig = JSON.stringify([name, data.img, rest.map(r => r.data.flags[BOND_POWER_SCOPE].bondStatus.sig)]);
+    data.flags = { [BOND_POWER_SCOPE]: { bondStatus: { partnerId: "more", type: "more", strength: 0, sig } } };
+    return [...own.map(one), { key: "more", data }];
   }
 
   /**
@@ -322,10 +346,9 @@ class TSLBondAuras {
       else have.set(f.partnerId, e);
     }
     const create = [];
-    for (const w of want) {
-      const data = TSLBondAuras.statusData(actor, w);
-      const e = have.get(w.partner.id);
-      have.delete(w.partner.id);
+    for (const { key, data } of TSLBondAuras.statuses(actor, want)) {
+      const e = have.get(key);
+      have.delete(key);
       // As it was — the same share and the same picture (an older badge folder is written anew): nothing to write.
       if (e && e.flags?.[SC]?.bondStatus?.sig === data.flags[SC].bondStatus.sig && e.img === data.img) continue;
       // Changed (the dots, a name, the share of the aura): written anew — a fresh effect takes

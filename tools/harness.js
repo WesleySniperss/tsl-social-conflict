@@ -221,7 +221,7 @@ const EXPORTS = ["SocialArchetypeManager", "TSLTalk", "TSLStringStore", "TSLBond
   "READ_QUESTIONS", "READ_ORDER", "ARCHETYPE_TELLS", "ARCHETYPE_REACTIONS", "BOND_TYPES", "PROFILE_POINTS",
   "SKILL_LABELS", "STRING_CAP", "migrateToV3", "TSL_I18N", "TSLi18n", "TSL_UK", "TALK_GRADES", "JOB_GRADES",
   "TSLAbilities", "TRIAD_MOVES", "NPC_ABILITIES", "TSLBondAuras", "TSLBondNear", "TSLBondMoments", "TSLBondPowers", "BOND_ABILITIES", "BOND_SIGNATURES", "tidyStringsAndLeanings", "READ_WAYS", "tslSystemStatus",
-  "READ_HINTS", "READ_MOMENT", "READ_HINTED", "WARY_DC", "EMOTION_FX_VERSION", "TSL_ICONS"];
+  "READ_HINTS", "TRUTH_HINTS", "READ_MOMENT", "READ_HINTED", "WARY_DC", "EMOTION_FX_VERSION", "TSL_ICONS"];
 let api;
 try {
   api = new Function(combined + "\nreturn { " + EXPORTS.map((e) => `${e}: typeof ${e} !== "undefined" ? ${e} : undefined`).join(", ") + " };")();
@@ -336,13 +336,12 @@ if (require.main === module) (async () => {
     { const d = makeActor("num5e", {}, {}); d.system.skills.per = { total: 6, proficient: 1 };
       ok(`dnd5e skill: the system's own total`, T.skillMod(d, "per") === 6); }
     p.system.skills.per = { total: 7, proficient: 1 };
-    await SAM.setActorData(p, { triad: { power: 0, attention: 2, order: 1 } });   // Leanings: Heart ●●, Reason ●
+    await SAM.setActorData(p, { triad: { power: 0, attention: 2, order: 1 } });   // the archetype: Heart ●●, Reason ●
     await BS.add("numP", "numN", { type: "friend", attitude: 2 });
-    pc("numH");
     await SAM.setKnown(n, { desire: true });
-    const pv = T.preview(p, n, { technique: "appeal", helperId: "numH", lever: "desire" });
-    ok(`preview: +7 Persuasion +2 Heart leaning +2 bond +2 Desire +2 help = ${pv.mod}`, pv.mod === 15 && pv.parts.length === 5 && pv.parts.some((x) => x.label === "Heart leaning" && x.value === 2));
-    ok(`…a Leaning counts only on its own way: a Demand gets no Heart dots — and with none in Pressure, while leaning elsewhere, it's foreign ground: −1`, T.preview(p, n, { technique: "demand" }).parts.some((x) => /foreign ground/.test(x.label) && x.value === -1) && !T.preview(p, n, { technique: "demand" }).parts.some((x) => x.label === "Heart leaning"));
+    const pv = T.preview(p, n, { technique: "appeal", helperId: "numN", lever: "desire" });
+    ok(`preview: +7 Persuasion +2 archetype (Heart) +2 bond +2 Desire = ${pv.mod} — and no help from anyone (the user, 2026-12-27)`, pv.mod === 13 && pv.parts.length === 4 && pv.parts.some((x) => x.label === "your archetype: Heart" && x.value === 2));
+    ok(`…the archetype counts only on its own approach: a Demand gets no Heart dots — and with none in Pressure, while others have some, it isn't your way: −1`, T.preview(p, n, { technique: "demand" }).parts.some((x) => x.label === "Pressure isn't your way" && x.value === -1) && !T.preview(p, n, { technique: "demand" }).parts.some((x) => /Heart/.test(x.label)));
     ok(`…and an NPC has a nature, not Leanings`, SAM.leaningDots(n, "heart") === 0);
     const lp = pc("numLean");
     const l1 = await SAM.setLeaning(lp, "power", 3), l2 = await SAM.setLeaning(lp, "attention", 2);
@@ -492,8 +491,21 @@ if (require.main === module) (async () => {
     await TE.mark(t2, "frightened", { title: "test" });
     const cardsAt = globalThis.__cards.length;
     await roll(pc("cP5"), t2, { technique: "demand", size: "costly" }, [12]);
-    ok(`…while the wall is unknown, nothing gives it away — and Heart, their key, is untouched`,
-      !/their wall/.test(globalThis.__cards.slice(cardsAt).map((c) => c.content).join("")) && !SAM.getKnown(t2).wall && T.relationFor(p3, t2, "heart").rel === "key");
+    // One die where their fear promised two: the card says why, or it looks broken — and that's how the party learns it.
+    ok(`…not known before: the card says why there was no advantage, and now the party knows what works worst — what works best stays hidden`,
+      /works worst on them — but they(?:'|&#39;)re Frightened: advantage and disadvantage cancel out/.test(globalThis.__cards.slice(cardsAt).map((c) => c.content).join("")) && SAM.getKnown(t2).wall && !SAM.getKnown(t2).key && !SAM.isRevealed(t2) && T.relationFor(p3, t2, "heart").rel === "key");
+    // Any advantage and any disadvantage make a normal roll — however many there are (D&D). Three reasons at once:
+    { const mad = pc("cP7"), sad = pc("cP8"), d = npc("cD8", "duelist");      // Tyrant: Pressure works worst; Duelist: Heart does
+      await TE.add(mad, "angry"); await TE.add(sad, "hopeless"); await TE.mark(d, "guilty", { title: "test" }); await SAM.setKnown(d, { wall: true });
+      const c1 = T.chance(mad, t2, { technique: "demand" }), c2 = T.chance(sad, d, { technique: "appeal" });
+      const r1 = await roll(mad, t2, { technique: "demand" }, [12, 3, 19]), k1 = lastCard(), r2 = await roll(sad, d, { technique: "appeal" }, [12, 3, 19]);
+      ok(`their fear, what works worst on them and the speaker's own anger: a normal roll, not advantage — in the odds and on the dice`, c1.mode === "normal" && c1.cancel && r1.natureDie === null && r1.natural === 12 && r1.cancel && !/cancel out — a normal roll/.test(k1));
+      ok(`…and the speaker's grief beside a Guilty Duelist: a normal roll, not disadvantage`, c2.mode === "normal" && r2.natureDie === null && r2.natural === 12);
+      const wasOn = canvas.tokens.placeables, on = (a) => ({ actor: a, visible: true, document: { actorId: a.id } });
+      canvas.tokens.placeables = [on(mad), on(t2)];
+      const line = new R.SocialFencingApp(mad); line._tab = "talk"; line._tTarget = t2.id; line._tMode = "press"; line._tTech = "demand";
+      const html = line._buildHTML(await line.getData()); canvas.tokens.placeables = wasOn;
+      ok(`…the form names every reason on both sides`, /a normal roll — advantage \((?=[^)]*Frightened)(?=[^)]*Angry)[^)]*\) and disadvantage \([^)]*works worst on them/.test(html.replace(/&#39;/g, "'")), (html.match(/tsl-math-mode">[^<]*/) ?? [""])[0]); }
     // Someone close, made to act against themselves: it's on you, whatever the way.
     const f = npc("cF", "hermit"), p4 = pc("cP4"), p6 = pc("cP6");
     await BS.add("cP4", "cF", { type: "friend", attitude: 2 });
@@ -517,9 +529,9 @@ if (require.main === module) (async () => {
     const r1 = await roll(p, h, { technique: "provoke" }, [14]);
     const [pub, whisper] = globalThis.__cards.slice(cardsBefore);
     const hintIn = (id, fact, html) => R.READ_HINTS[id][fact].find((l) => html.includes(foundry.utils.escapeHTML(l))) ?? null;
-    ok(`a hit finds the way's first thing, told straight on the card — provoking them: what closes them, on record, with a line of how it looks; nothing to pick, no whisper; Pressure is neither their key nor their wall, so no second die`,
+    ok(`a hit finds the way's first thing, told straight on the card — provoking them: what works worst on them, on record, with a line of how it looks; nothing to pick, no whisper; Pressure is neither the best nor the worst on them, so no second die`,
       r1.rel === "plain" && r1.natureDie === null && r1.questions.join() === "wall" && SAM.getKnown(h).wall && !SAM.getKnown(h).fear
-      && /What would close them\?/.test(pub?.content ?? "") && !!hintIn("machiavellian", "wall", pub?.content ?? "") && !whisper && bond("rH", "rP") === "none");
+      && /What works worst on them\?/.test(pub?.content ?? "") && !!hintIn("machiavellian", "wall", pub?.content ?? "") && !whisper && bond("rH", "rP") === "none");
     const r2 = await roll(p, h, { technique: "provoke" }, [14]);
     ok(`…what the party knows already, a hit passes over: provoking again finds their Fear — told straight; with nothing of the GM's own, a standard line of their nature's is the answer`,
       r2.questions.join() === "fear" && SAM.getKnown(h).fear && /What do they fear\?/.test(lastCard()) && /By the look of it/.test(lastCard()) && !!hintIn("machiavellian", "fear", lastCard()));
@@ -700,7 +712,7 @@ if (require.main === module) (async () => {
       asked && /on eaQ(?:'|&#39;)s terms/.test(lastCard()) && SS.countOn("eaQ", "eaB") === 0 && !BS.find("eaB", "eaQ") && SAM.getKnown(b).price);
     const q2 = pc("eaQ2");
     await roll(q2, b, { technique: "argument", size: "small" }, [15, 2], ["pay"]);
-    ok(`…or pay it and keep the String`, /for a price/.test(lastCard()) && /keeps what the win is worth/.test(lastCard()) && SS.countOn("eaQ2", "eaB") === 1 && BS.find("eaB", "eaQ2")?.type === "stranger");
+    ok(`…or pay it and keep the String`, /for a price/.test(lastCard()) && /keeps the String/.test(lastCard()) && SS.countOn("eaQ2", "eaB") === 1 && BS.find("eaB", "eaQ2")?.type === "stranger");
     const dlgCap = globalThis.__dialogs.length;
     await roll(q2, b, { technique: "argument", size: "small" }, [15, 2]);
     ok(`…with a String on them already, there's none to win: the strong yes is on your terms, nothing to choose`,
@@ -773,8 +785,15 @@ if (require.main === module) (async () => {
     const p = pc("trP"), n = npc("trN", "hermit");
     ok(`a Read can always ask if they're telling the truth — it's about this moment, not the person`, T.openQuestions(n).at(-1) === "truth" && !R.READ_ORDER.includes("truth"));
     await roll(p, n, { technique: "read" }, [14]);
-    ok(`…the GM answers straight; nothing goes on record, and it can be asked again`, /Are they telling the truth\?/.test(lastCard()) && /The GM answers straight/.test(lastCard())
-      && !SAM.getKnown(n).truth && T.openQuestions(n).includes("truth"));
+    const truthCard = globalThis.__cards.at(-1);
+    ok(`…the card waits for the GM's word; nothing goes on record, and it can be asked again`, /Are they telling the truth\?/.test(lastCard()) && /data-tsl-truth/.test(lastCard()) && /The GM is about to say/.test(lastCard())
+      && truthCard.flags?.[SCOPE]?.truth?.npcId === "trN" && truthCard.flags[SCOPE].truth.done === null && !SAM.getKnown(n).truth && T.openQuestions(n).includes("truth"));
+    { const msg = { content: truthCard.content, flags: truthCard.flags, update: async (d) => { Object.assign(msg, { said: d }); msg.content = d.content; } };
+      game.user.isGM = false; const byPlayer = await T.tellTruth(msg, "no"); game.user.isGM = true;
+      const done = await T.tellTruth(msg, "no");
+      ok(`…one click of the GM's says it on the card, to everyone, with what they saw; a player can't`, byPlayer === false && done === true && /It's a lie\./.test(msg.content) && !/data-tsl-truth/.test(msg.content)
+        && R.TRUTH_HINTS.no.some((l) => msg.content.includes(foundry.utils.escapeHTML(l))) && msg.said[`flags.${SCOPE}.truth.done`] === "no");
+      ok(`…twenty lines for each answer, none twice`, ["yes", "no", "part"].every((k) => new Set(R.TRUTH_HINTS[k]).size === 20)); }
     await SAM.setActorData(n, { intent: "Sell the map twice" });
     await roll(p, n, { technique: "read" }, [20]);
     ok(`…and so can "what are they after right now?" — their Agenda, if the GM wrote one`, /What are they after right now\?/.test(lastCard()) && /Sell the map twice/.test(lastCard()) && !SAM.getKnown(n).intent && T.openQuestions(n).includes("intent"));
@@ -873,8 +892,8 @@ if (require.main === module) (async () => {
   // ═══ Emotions ═══════════════════════════════════════════════════════
   {
     const E = R.EMOTIONS, TE = R.TSLEmotions;
-    ok(`five emotions (3.23 — the user's Anger and Fear, Shame, Guilt, Grief): each a strength and a weakness, an opening, and a drive, as a compulsion — Outburst, Escape, Atonement, Support, Mourning — with when it's done; no scars`,
-      R.EMOTION_ORDER.length === 5 && R.EMOTION_ORDER.every((id) => E[id].edge.length && E[id].flaw.length && E[id].edgeText && E[id].flawText && E[id].theme
+    ok(`five emotions, none of them “positive” (the user, 2026-12-27: «позитивні прибери, вони якось не пасують»): each a strength and a weakness, an opening, and a drive, as a compulsion, with when it's done; no scars`,
+      R.EMOTION_ORDER.length === 5 && Object.keys(E).length === 5 && !E.proud && !E.joyful && !E.hopeful && R.EMOTION_ORDER.every((id) => E[id].edge.length && E[id].flaw.length && E[id].edgeText && E[id].flawText && E[id].theme
         && R.APPROACHES[E[id].opens] && E[id].clear && E[id].drive && !("scar" in E[id]))
       && R.EMOTION_ORDER.map((id) => E[id].drive).join() === "Outburst,Escape,Atonement,Support,Mourning"
       && R.EMOTION_ORDER.map((id) => E[id].label).join() === "Angry,Frightened,Guilty,Ashamed,Grieving"
@@ -886,7 +905,7 @@ if (require.main === module) (async () => {
     globalThis.CONFIG = globalThis.CONFIG ?? {};
     CONFIG.statusEffects = [{ id: "dead", name: "Dead", img: "icons/svg/skull.svg" }];
     TE.registerStatuses(); TE.registerStatuses();
-    ok(`the five join the Token HUD's statuses, once`, CONFIG.statusEffects.filter((x) => x.id.startsWith("tsl-emo-")).length === 5);
+    ok(`all five join the Token HUD's statuses, once`, CONFIG.statusEffects.filter((x) => x.id.startsWith("tsl-emo-")).length === 5);
 
     const p = pc("eP"), q = pc("eQ"), n = npc("eN", "tyrant"), m = npc("eM", "martyr");
     const emo = (src, tgt, tech) => T.preview(src, tgt, { technique: tech }).emo;
@@ -1242,7 +1261,7 @@ if (require.main === module) (async () => {
     const txt = (d) => d.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     const friendSt = st("nrF"), rivalSt = st("nrR");
     ok(`the status itself says everything the bond is right now — the aura, their guard, the Strings both ways, ●● and whether ●●● is ready: ${txt(friendSt)}`,
-      /They have your back/.test(txt(friendSt)) && /\+3 to saving throws/.test(txt(friendSt)) && /\+1 AC/.test(txt(friendSt)) && /their guard is down for you: DC −3/.test(txt(friendSt))
+      /They have your back/.test(txt(friendSt)) && /\+3 to saving throws/.test(txt(friendSt)) && /\+1 AC/.test(txt(friendSt)) && /their guard is down for you: they(?:'|&#39;)re easier to move/.test(txt(friendSt)) && !/\bDC\b/.test(txt(friendSt)) && !/\bDC\b/.test(txt(rivalSt))
       && /Steady me/.test(txt(friendSt)) && /— ready/.test(txt(friendSt)) && /String on you/.test(txt(friendSt)) && !/String on them/.test(txt(friendSt))
       && /String on them/.test(txt(rivalSt)) && !/String on you/.test(txt(rivalSt)));
     ok(`it is one of the system's statuses: a5e lists it in its own Effects Panel (a "condition"), drawn on the token, and that panel can take it off without a throw (two statuses)`,
@@ -1269,6 +1288,68 @@ if (require.main === module) (async () => {
     settingsMap.delete(`${SCOPE}.bondAuraRange`);
     game.user = was.user;
     Object.assign(canvas, { ready: was.ready, grid: was.grid }); canvas.tokens.placeables = was.placeables; canvas.tokens.controlled = was.controlled;
+  }
+
+  // ═══ 3.26: no long walls, no freezes, no silent Read, emotions that lift ═════
+  {
+    const TE = R.TSLEmotions, A = R.TSLBondAuras;
+    // A crowd: ten friends close by.
+    const hub = pc("crP"); const crowd = [];
+    for (let i = 0; i < 10; i++) { const x = npc("crN" + i); x.name = "Friend " + i; crowd.push(x); await BS.add("crP", x.id, { type: i % 2 ? "friend" : "rival", attitude: i % 4 }); if (i < 6) await SS.add("crP", x.id, 1); }
+    const want = BS.getList("crP").map((b) => ({ bond: b, partner: R.game?.actors?.get?.(b.targetActorId) ?? game.actors.get(b.targetActorId), type: SAM.getBondType(b.type), str: b.attitude, share: { attack: 1 }, dist: 5 }));
+    const few = A.statuses(hub, want.slice(0, 4)), many = A.statuses(hub, want);
+    ok(`up to four people close by — a status each; more — the three deepest keep theirs, the rest fold into one that still gives all they give: ${many.at(-1)?.data.name}`,
+      few.length === 4 && few.every((x) => x.key !== "more") && many.length === 4 && many.at(-1).key === "more" && /7 more bonds/.test(many.at(-1).data.name)
+      && many.at(-1).data.changes.length === want.map((w) => A.statusData(hub, w)).reduce((n, d) => n + d.changes.length, 0) - many.slice(0, 3).reduce((n, x) => n + x.data.changes.length, 0)
+      && many.at(-1).data.flags[SCOPE].bondStatus.partnerId === "more" && many.at(-1).data.showIcon === CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS && /tsl-social/.test(many.at(-1).data.statuses.join())
+      && many.slice(0, 3).every((x) => x.data.flags[SCOPE].bondStatus.strength === 3 || x.data.flags[SCOPE].bondStatus.strength === 2));
+
+    // An emotion in another's place: one write on the actor, not two.
+    const sw = pc("swP"); const calls = [];
+    for (const k of ["createEmbeddedDocuments", "deleteEmbeddedDocuments", "updateEmbeddedDocuments"]) { const was = sw[k]; sw[k] = async (...a) => { calls.push(k.slice(0, 6)); return was(...a); }; }
+    await TE.add(sw, "angry", { by: "crP" });
+    const e0 = sw.effects.find((e) => e.flags?.[SCOPE]?.emotion); e0.flags[SCOPE].emotion.used = true;
+    calls.length = 0;
+    await TE.add(sw, "hopeless", { by: "crN1" });
+    const e1 = sw.effects.filter((e) => e.flags?.[SCOPE]?.emotion);
+    ok(`one emotion in another's place is one change on the actor (${calls.join()}) — the picture, the text, who caused it; a power spent stays with the old one`, calls.join() === "update" && e1.length === 1 && TE.of(sw)[0].id === "hopeless"
+      && TE.of(sw)[0].by === "crN1" && !TE.of(sw)[0].used && /emo-hopeless/.test(e1[0].img) && [...e1[0].statuses].join() === "tsl-emo-hopeless");
+
+    // A nature for everyone the GM plays.
+    const blank = npc("blN"), hero = pc("blP");
+    const born = SAM.getArchetype(blank);
+    ok(`an NPC the GM never set up has a nature all the same, always the same one (${born?.label}) — nothing written; a player character has none`, !!born && SAM.getArchetype(blank).id === born.id && !SAM.natureChosen(blank)
+      && !SAM.getActorData(blank).archetypeId && SAM.getArchetype(hero) === null
+      && new Set(Array.from({ length: 200 }, (_, i) => SAM.bornNature({ id: "x" + i * 7919, type: "npc", hasPlayerOwner: false }).id)).size === 9);
+    const silent = [];
+    for (const way of ["read", "provoke", "confide", "question"]) for (let i = 0; i < 3; i++) {
+      const x = npc(`bl${way}${i}`), y = pc(`bp${way}${i}`);
+      await roll(y, x, { technique: way }, [18, 18]);
+      if (!/tsl-x-hint|data-tsl-truth|You notice/.test(lastCard())) silent.push(way);
+    }
+    ok(`a Read that hits always shows something, with every field of the dossier empty${silent.length ? ` — silent: ${silent}` : ""}`, silent.length === 0);
+
+    // Nothing good leaves an emotion: no Proud, no Hopeful, no Joyful (3.26's draft had them; the user turned them down).
+    const pr = pc("lfP"), court = npc("lfN", "tyrant");
+    await roll(pr, court, { technique: "argument", size: "small", witnesses: true }, [20], ["keep"]);
+    const strongYes = TE.of(pr).length === 0 && TE.of(court).length === 0 && !/stands taller/.test(lastCard());
+    const pr3 = pc("lfP3"), glad = npc("lfG", "tyrant"); await roll(pr3, glad, { technique: "appeal", size: "small" }, [20, 4], ["keep"]);
+    const natural = TE.of(glad).length === 0 && TE.of(pr3).length === 0;
+    const jo = pc("lfJ"), old = npc("lfO"); await BS.add("lfJ", "lfO", { type: "friend", attitude: 2 }); await SS.add("lfJ", "lfO", 1); await SS.invest(jo, old);
+    ok(`a strong yes before witnesses, a natural 20 on what works best, a bond brought to ●●●: none leaves an emotion`, strongYes && natural && BS.getStrength("lfJ", "lfO") === 3 && TE.of(jo).length === 0);
+    const left = pc("lfOld");
+    left.effects.push({ id: "fxProud", name: "Proud", statuses: new Set(["tsl-emo-proud"]), flags: { [SCOPE]: { emotion: { id: "proud", by: null, fx: 6 } } } });
+    await TE.add(left, "angry"); await TE.sync(left);
+    ok(`…and one left over from the draft goes on the GM's load; Angry stays`, !left.effects.some((e) => e.id === "fxProud") && TE.has(left, "angry"));
+
+    // Foundry's own ripple: a copy of the actor nobody has built, on a scene nobody looks at, is left alone.
+    const src = fs.readFileSync(path.join(ROOT, "scripts", "main.js"), "utf8").match(/function tslLeaveUnbuiltTokensAlone\(\) \{[\s\S]*?\n\}/)[0];
+    const seen = []; class Tok { constructor(n, lazy, view) { this.n = n; this.lazy = lazy; this.parent = { isView: view }; } get isLazyDelta() { return this.lazy; } _onUpdateBaseActor() { seen.push(this.n); } }
+    const wasTok = CONFIG.Token; CONFIG.Token = { documentClass: Tok };
+    new Function("game", src + "; tslLeaveUnbuiltTokensAlone();")({ modules: { get: () => null } });
+    for (const t of [new Tok("far", true, false), new Tok("here", true, true), new Tok("built", false, false)]) t._onUpdateBaseActor();
+    CONFIG.Token = wasTok;
+    ok(`a change on an NPC reaches their tokens in view and those already built; the rest are left alone (${seen.join()})`, seen.join() === "here,built");
   }
 
   // ═══ Strings in a fight (Pull) ══════════════════════════════════════════════
@@ -1517,15 +1598,15 @@ if (require.main === module) (async () => {
       try { return app._buildHTML(await app.getData()); } catch (err) { return "ERR:" + err.stack; }
     };
     const gmNpcProfile = await render(N, "profile");
-    ok(`NPC profile (GM): nature card with key, wall and price; the facts; dossier; agenda`, !bad(gmNpcProfile)
-      && /Key · Heart/.test(gmNpcProfile) && /Wall · Reason/.test(gmNpcProfile) && /favour, to be named later/.test(gmNpcProfile) && /data-known="price"/.test(gmNpcProfile)
+    ok(`NPC profile (GM): the nature's card — what works best, what works worst, the price; the facts; dossier; agenda`, !bad(gmNpcProfile)
+      && /Works best<\/?[^>]*> · Heart|Works best · Heart/.test(gmNpcProfile) && /Works worst · Reason/.test(gmNpcProfile) && /favour, to be named later/.test(gmNpcProfile) && /data-known="price"/.test(gmNpcProfile)
       && /How it shows/.test(gmNpcProfile) && /Answers questions with questions/.test(gmNpcProfile));
     game.user.isGM = false;
     const pcProfile = await render(P, "profile");
-    ok(`the first tab (player): what weighs on them with every switch, the Leanings' dots, then their maneuvers best first — no nature`, !bad(pcProfile) && /Your maneuvers/.test(pcProfile)
-      && (pcProfile.match(/class="tsl-mine-row/g) ?? []).length === 10 && (pcProfile.match(/data-lean="/g) ?? []).length === 9 && /Leanings/.test(pcProfile)
-      && /What weighs on them/.test(pcProfile) && /data-state-emo=/.test(pcProfile) && !/class="tsl-state /.test(pcProfile) && !/archetypeId/.test(pcProfile)
-      && pcProfile.indexOf("What weighs on them") < pcProfile.indexOf("Leanings") && pcProfile.indexOf("Leanings") < pcProfile.indexOf("Your maneuvers"));
+    ok(`the first tab (player): what they feel with every switch, the archetype's dots, then their maneuvers best first — no nature`, !bad(pcProfile) && /Your maneuvers/.test(pcProfile)
+      && (pcProfile.match(/class="tsl-mine-row/g) ?? []).length === 10 && (pcProfile.match(/data-lean="/g) ?? []).length === 9 && />Archetype</.test(pcProfile) && !/Leaning/.test(pcProfile)
+      && />Emotion</.test(pcProfile) && /data-state-emo=/.test(pcProfile) && !/class="tsl-state /.test(pcProfile) && !/archetypeId/.test(pcProfile)
+      && pcProfile.indexOf(">Emotion<") < pcProfile.indexOf(">Archetype<") && pcProfile.indexOf(">Archetype<") < pcProfile.indexOf("Your maneuvers"));
     ok(`the Chronicle opens on the first tab`, new R.SocialFencingApp(P)._tab === "profile");
     const npcSeen = await render(N, "profile");
     ok(`an NPC's profile, seen by a player: only what the party learned — no dossier, no nature`, !bad(npcSeen)
@@ -1540,9 +1621,9 @@ if (require.main === module) (async () => {
     const noGuess = (h) => h.replace(/<select name="natureGuess"[\s\S]*?<\/select>/g, "");
     const talk = noGuess(await render(P, "talk", { _tTarget: "uiN", _tTech: "appeal", _tSize: "costly" }));
     const techs = (talk.match(/data-tech="/g) ?? []).length;
-    ok(`Talk (player): the person; plainly or all in (${techs} maneuvers of that approach), with what each looks like; sizes with their DCs, the lever, the String, the roll line`, !bad(talk)
-      && techs === 2 && /data-tech="appeal"/.test(talk) && /data-tech="seduce"/.test(talk) && /ask from the heart/.test(talk) && /What are you asking for\?/.test(talk) && /data-size="against"/.test(talk) && /DC 10/.test(talk)
-      && /Their Desire/.test(talk) && /You have something on them/.test(talk) && /data-remind/.test(talk) && /vs DC 14/.test(talk) && /Roll — Appeal/.test(talk) && /Nature unread/.test(talk) && !/Schemer/.test(talk));
+    ok(`Talk (player): the person; plainly or all in (${techs} maneuvers of that approach), with what each looks like; what makes it easier or harder in words, the lever, the String, the roll line`, !bad(talk)
+      && techs === 2 && /data-tech="appeal"/.test(talk) && /data-tech="seduce"/.test(talk) && /ask from the heart/.test(talk) && /What are you asking for\?/.test(talk) && /data-size="against"/.test(talk) && />easier</.test(talk) && />harder</.test(talk)
+      && /Their Desire/.test(talk) && /You have something on them/.test(talk) && /data-remind/.test(talk) && /Roll — Appeal/.test(talk) && /Nature unread/.test(talk) && !/Schemer/.test(talk));
     ok(`Talk shows the Strings between you right under their name — ticked when you have one on them, a dash for theirs on you — and each is a switch`,
       /tsl-x-id">[\s\S]*tsl-hold-chip--mine/.test(talk) && chipOn(chip(talk, "mine")) && /fa-check/.test(chip(talk, "mine")) && /String on them/.test(chip(talk, "mine"))
       && !chipOn(chip(talk, "theirs")) && /fa-minus/.test(chip(talk, "theirs")) && /String on you/.test(chip(talk, "theirs"))
@@ -1558,7 +1639,7 @@ if (require.main === module) (async () => {
     ok(`Talk → I read them: how do you read them? — four ways, each with what it finds, its skills and how they'd take it; watching opens at once: no sizes, no witnesses, Insight`, !bad(read) && !/data-size=/.test(read) && !/data-wit=/.test(read) && !/data-t-ap=/.test(read)
       && /tsl-mode-btn on" data-t-mode="read"/.test(read) && /How do you read them\?/.test(read) && (read.match(/tsl-read-way/g) ?? []).length === 4
       && ["read", "provoke", "confide", "question"].every((id) => read.includes(`data-tech="${id}"`)) && /safe — a miss costs nothing/.test(read)
-      && /Roll — Watch/.test(read) && /\+4 Insight/.test(read) && !/data-read-q=/.test(read) && /Are they telling the truth\?/.test(read) && /What would close them\?/.test(read) && /strong:/.test(read));
+      && /Roll — Watch/.test(read) && /\+4 Insight/.test(read) && !/data-read-q=/.test(read) && /Are they telling the truth\?/.test(read) && /What works worst on them\?/.test(read) && /a strong hit:/.test(read));
     const deduced = await render(P, "talk", { _tTarget: "uiN" });
     ok(`Talk shows what you've noticed about them and asks who they are, you think — nothing noticed yet, no guess yet`, !bad(deduced)
       && /What you(?:'|&#39;)ve noticed about them/.test(deduced) && /name="natureGuess"/.test(deduced) && /Nothing yet/.test(deduced) && !/tsl-guess-hint/.test(deduced));
@@ -1567,9 +1648,9 @@ if (require.main === module) (async () => {
     const guessing = await render(P, "talk", { _tTarget: "uiN", _tMode: "ask" });
     ok(`…a sign noticed and a guess put forward: the sign is listed, the guessed nature's hint shows, and the approach buttons pencil it in`, !bad(guessing)
       && guessing.includes(foundry.utils.escapeHTML(R.ARCHETYPE_TELLS.machiavellian[0])) && /value="caretaker" selected/.test(guessing) && /If you(?:'|&#39;)re right:/.test(guessing)
-      && /They need to be needed/.test(guessing) && /tsl-ap--key tsl-ap--guess/.test(guessing) && /your guess: their key — advantage\?/.test(guessing));
+      && /They need to be needed/.test(guessing) && /tsl-ap--key tsl-ap--guess/.test(guessing) && /your guess: works best — advantage\?/.test(guessing));
     const guessRoll = await render(P, "talk", { _tTarget: "uiN", _tTech: "appeal", _tSize: "costly" });
-    ok(`…and the odds on the Roll button follow the guess, marked as one`, /if your guess is right/.test(guessRoll) && /tsl-roll-odds">\d+%\?</.test(guessRoll));
+    ok(`…and the roll line follows the guess, marked as one`, /your guess: works (best|worst) on them/.test(guessRoll) && !/\d+%/.test(guessRoll));
     game.user.isGM = true;
     const gmSigns = await render(N, "talk");
     ok(`the GM's screen for them: three signs to play out of forty, each with "Let it show"; what the party has noticed; and its guess — wrong`, !bad(gmSigns)
@@ -1579,13 +1660,13 @@ if (require.main === module) (async () => {
     ok(`…a right guess: the GM sees it, and can confirm it`, /data-guess-name/.test(await render(N, "talk")));
     game.user.isGM = false;
     await SAM.setActorData(N, { signs: [], guess: null });
-    ok(`Talk is the roll, not the conversation: talk in character; when the GM calls for it — the four social checks, by name: I persuade, I intimidate, I lie, I read them; odds only on the roll`,
+    ok(`Talk is the roll, not the conversation: talk in character; when the GM calls for it — the four social checks, by name: I persuade, I intimidate, I lie, I read them; no odds`,
       /Talk in character/.test(talk) && /tsl-mode-btn on" data-t-mode="ask"/.test(talk) && /data-t-mode="press"/.test(talk) && /data-t-mode="lie"/.test(talk) && /data-t-mode="read"/.test(talk)
       && /I persuade/.test(talk) && /I intimidate/.test(talk) && /I lie/.test(talk) && /I read them/.test(talk)
       && /<em>Persuasion<\/em>/.test(talk) && /<em>Intimidation<\/em>/.test(talk) && /<em>Deception<\/em>/.test(talk) && /<em>Insight<\/em>/.test(talk)
-      && (talk.match(/data-t-mode="/g) ?? []).length === 4 && (talk.match(/data-t-ap="/g) ?? []).length === 2 && !/data-t-ap="pressure"/.test(talk) && / on" data-t-ap="heart"/.test(talk) && /how they take it — not known yet/.test(talk)
+      && (talk.match(/data-t-mode="/g) ?? []).length === 4 && (talk.match(/data-t-ap="/g) ?? []).length === 2 && !/data-t-ap="pressure"/.test(talk) && / on" data-t-ap="heart"/.test(talk) && /how they(?:'|&#39;)d take it — not known yet/.test(talk)
       && /How did your words come at them\?/.test(talk) && /Plainly — or all in\?/.test(talk) && /<b>Persuasion<\/b> \+ Performance/.test(talk)
-      && /If it works:/.test(talk) && /If not:/.test(talk) && !/<em>\d+%<\/em>/.test(talk) && /tsl-roll-odds">\d+%/.test(talk)
+      && /If it works:/.test(talk) && /If not:/.test(talk) && !/\d+%/.test(talk)
       && !/tsl-t-skill/.test(talk) && !/data-tech="frighten"|tsl-step/.test(talk) && /What the party knows/.test(talk) && /Not known yet:/.test(talk));
     const arguing = await render(P, "talk", { _tTarget: "uiN", _tTech: "argument" });
     ok(`Reason has no all-in since the Deal went: under "I persuade", Reason opens its Argument at once — no "plainly or all in", no Deal`, !bad(arguing) && /tsl-mode-btn on" data-t-mode="ask"/.test(arguing) && / on" data-t-ap="reason"/.test(arguing)
@@ -1593,10 +1674,10 @@ if (require.main === module) (async () => {
     const willLie = await render(P, "talk", { _tTarget: "uiN", _tMode: "lie" });
     ok(`"I lie" is its own button: first how you tell it — the three ways, in the lie's own words, with how they're known to take each`, !bad(willLie) && /tsl-mode-btn on" data-t-mode="lie"/.test(willLie)
       && /How do you tell the lie\?/.test(willLie) && (willLie.match(/data-t-ap="/g) ?? []).length === 3 && /a threat you can(?:'|&#0?39;)t back up/.test(willLie) && /feelings you don(?:'|&#0?39;)t have/.test(willLie) && /proof that isn(?:'|&#0?39;)t/.test(willLie)
-      && /how they take it — not known yet/.test(willLie) && !/threats, a challenge, shame/.test(willLie) && !/data-t-roll/.test(willLie));
+      && /how they(?:'|&#39;)d take it — not known yet/.test(willLie) && !/threats, a challenge, shame/.test(willLie) && !/data-t-roll/.test(willLie));
     const pressing = await render(P, "talk", { _tTarget: "uiN", _tTech: "demand" });
     ok(`"I intimidate" is its own button: one way to come at them, so nothing to pick — plainly or all in, in its own words, Intimidation on the roll`, !bad(pressing) && /tsl-mode-btn on" data-t-mode="press"/.test(pressing)
-      && !/data-t-ap="/.test(pressing) && /threats, a challenge, shame/.test(pressing) && /how they take it — not known yet/.test(pressing) && !/How did your words come at them/.test(pressing)
+      && !/data-t-ap="/.test(pressing) && /threats, a challenge, shame/.test(pressing) && /how they(?:'|&#39;)d take it — not known yet/.test(pressing) && !/How did your words come at them/.test(pressing)
       && /data-tech="demand"/.test(pressing) && /data-tech="blackmail"/.test(pressing) && /What do you demand\?/.test(pressing) && /Something small/.test(pressing) && !/What are you asking for/.test(pressing)
       && /<b>Intimidation<\/b> \+ Athletics/.test(pressing) && /Roll — Demand/.test(pressing));
     const bm = await render(P, "talk", { _tTarget: "uiN", _tTech: "blackmail" });
@@ -1608,7 +1689,7 @@ if (require.main === module) (async () => {
     const lying = await render(P, "talk", { _tTarget: "uiN", _tTech: "deceive", _tApproach: "pressure" });
     ok(`…then its own form: how big the lie is, not "what are you asking for" — and what it risks`, !bad(lying) && / on" data-t-ap="pressure"/.test(lying) && !/data-tech="/.test(lying)
       && /How big is the lie\?/.test(lying) && /A small lie/.test(lying) && /A bold lie/.test(lying) && !/What are you asking for/.test(lying) && /Roll — Deceive/.test(lying) && /<b>Deception<\/b>|\+\d+ Deception/.test(lying) && /If not:/.test(lying));
-    ok(`…an Argument says plainly what it is before the roll — their price on a yes — and the stake of Strings`, /for their price/.test(arguing) && arguing.includes("a strong win (5 over, or a 20)"));
+    ok(`…an Argument says plainly what it is before the roll — their price on a yes — and the stake of Strings`, /at their price/.test(arguing) && arguing.includes("a strong hit — you take one on them; a bad miss — they take one on you."));
     const asking = await render(P, "talk", { _tTarget: "uiN", _tMode: "ask" });
     ok(`…"I ask" first asks how your words came at them — through the heart, or reason; nothing to roll until that's said`, !bad(asking) && /data-t-ap="heart"/.test(asking) && /data-t-ap="reason"/.test(asking) && (asking.match(/data-t-ap="/g) ?? []).length === 2 && !/data-tech=/.test(asking) && !/data-t-roll/.test(asking));
     const masked = noGuess(await render(P, "talk", { _tTarget: "uiN" }));
@@ -1627,7 +1708,7 @@ if (require.main === module) (async () => {
     await R.TSLEmotions.add(N, "insecure", { by: "uiP" });
     const felt = await render(P, "talk", { _tTarget: "uiN", _tTech: "appeal" });
     ok(`Talk shows what weighs on you (with ×) and what they feel — and it counts in the roll`, !bad(felt)
-      && /class="tsl-state /.test(felt) && /data-emo-clear="uiP"/.test(felt) && /Feeling/.test(felt) && /Ashamed/.test(felt) && /they(?:'|&#39;)re Ashamed/.test(felt));
+      && /class="tsl-state /.test(felt) && /data-emo-clear="uiP"/.test(felt) && />Emotion</.test(felt) && /Ashamed/.test(felt) && /they(?:'|&#39;)re Ashamed/.test(felt));
     ok(`the result shows where you rolled`, !bad(result) && /Appeal: They do it — for a price/.test(result) && /you paid their price/.test(result));
     const bonds = await render(P, "bonds", { _expandedBonds: new Set([BS.find("uiP", "uiN").id]) });
     ok(`bonds: type, strength, the String — Invest and Pull (no Hurt any more)`, !bad(bonds) && /tsl-str-track/.test(bonds) && /Pull \+5/.test(bonds) && /data-invest="uiN"/.test(bonds) && !/data-hurt=/.test(bonds) && /Rival/.test(bonds));
@@ -1635,20 +1716,22 @@ if (require.main === module) (async () => {
     ok(`…all at once, nothing opened: the type (a player sees it, can't change it), the dots, and the Strings both ways — each a switch for the player`, !bad(shut)
       && /tsl-bond-type-tag/.test(shut) && !/<select class="tsl-bond-type"/.test(shut) && /tsl-str-track/.test(shut)
       && chipOn(chip(shut, "mine")) && !!chip(shut, "theirs") && /data-hold-toggle data-holder="uiP" data-target="uiN"/.test(shut) && /data-holder="uiN" data-target="uiP"/.test(shut));
-    ok(`…a bond with anyone: a name (all but yourself and who you're bonded with), the map, or an actor dragged in`, /class="tsl-bond-find"/.test(shut) && /<datalist/.test(shut)
-      && /<option value="Mira">/.test(shut) && !/<option value="Captain">/.test(shut) && !/<option value="Lyra">/.test(shut) && /drag an actor in/.test(shut));
+    const adding = await render(P, "bonds", { _bondAdd: true });
+    ok(`…a bond with anyone, behind one button: a name (all but yourself and who you're bonded with), the map, or an actor dragged in`, !/class="tsl-bond-find"/.test(shut) && /tsl-bond-new/.test(shut)
+      && /class="tsl-bond-find"/.test(adding) && /<datalist/.test(adding)
+      && /<option value="Mira">/.test(adding) && !/<option value="Captain">/.test(adding) && !/<option value="Lyra">/.test(adding) && /drag an actor in/.test(adding));
     const everyTab = await Promise.all(["bonds", "talk", "codex"].map((t) => render(P, t, { _tTarget: "uiN" })));
     const firstTab = await render(P, "profile");
-    ok(`what weighs on them: on the first tab, five tiles — the lit one with what it gives and takes (no number); a compact strip at the top of every other — the emotion by name (the rest in its tooltip), × to let it go, and Change for its player`,
+    ok(`what they feel: on the first tab, the one they carry in full (what it gives and takes, no number) and every emotion as a chip; a compact strip at the top of every other — the emotion by name (the rest in its tooltip), × to let it go, and Change for its player`,
       everyTab.every((h) => !bad(h) && /class="tsl-state "/.test(h) && /Frightened/.test(h) && !/tsl-emo-eff/.test(h.split('class="tsl-body"')[0]) && /Wisdom saves with disadvantage/.test(h) && /data-emo-clear="uiP"/.test(h) && /data-state-open/.test(h))
-      && /Frightened/.test(firstTab) && /tsl-tile-up/.test(firstTab) && /tsl-tile-down/.test(firstTab) && /Perception, Disengage/.test(firstTab) && !/−2/.test(firstTab.split("tsl-tiles")[1] ?? "") && /data-state-emo="frightened"[^>]*aria-pressed="true"/.test(firstTab));
+      && /Frightened/.test(firstTab) && /tsl-tile-up/.test(firstTab) && /tsl-tile-down/.test(firstTab) && /Perception with advantage/.test(firstTab) && !/−2/.test(firstTab.split("tsl-state-sec")[1]?.split("</section>")[0] ?? "") && /data-state-emo="frightened"[^>]*aria-pressed="true"/.test(firstTab));
     const mineOpen = await render(P, "profile", { _stateOpen: true });
-    ok(`…Change opens every emotion as a switch, for the player on their own character — no scars`, !bad(mineOpen) && (mineOpen.match(/data-state-emo="/g) ?? []).length === 5 && !/data-state-scar=/.test(mineOpen));
+    ok(`…Change opens every emotion as a switch, for the player on their own character — no scars`, !bad(mineOpen) && (mineOpen.match(/class="tsl-tile[ "]/g) ?? []).length === 5 && !/data-state-scar=/.test(mineOpen));
     P.isOwner = false;
     const notMine = await render(P, "profile", { _stateOpen: true });
     P.isOwner = true;
-    ok(`…and nobody else's: no Change, no ×, and the same five tiles to look at, none to click`, !bad(notMine) && !/data-state-open/.test(notMine) && !/data-emo-clear/.test(notMine)
-      && (notMine.match(/data-state-emo="/g) ?? []).length === 5 && (notMine.match(/data-state-emo="\w+"[^>]*aria-pressed="(?:true|false)" disabled/g) ?? []).length === 5);
+    ok(`…and nobody else's: no Change, no ×, and the same chips to look at, none to click`, !bad(notMine) && !/data-state-open/.test(notMine) && !/data-emo-clear/.test(notMine)
+      && (notMine.match(/class="tsl-tile[ "]/g) ?? []).length === 5 && (notMine.match(/data-state-emo="\w+"[^>]*aria-pressed="(?:true|false)" disabled/g) ?? []).length === 5);
     const calm = await render(Q, "profile");
     ok(`…and when nothing does, every tile is dim`, !bad(calm) && !/class="tsl-tile[^"]*\bon"/.test(calm) && /tsl-tile/.test(calm));
     const open = await render(Q, "talk", { _tTarget: "uiN", _tTech: "demand" });
@@ -1662,10 +1745,84 @@ if (require.main === module) (async () => {
       if (bad(h) || !/tsl-cx-lead/.test(h)) codexOk = false;
       if (c === "gm" && /Where to do what/.test(h)) codexOk = false;
       if (c === "roll" && !(/I persuade/.test(h) && /What they say/.test(h) && /tsl-cx-res/.test(h))) codexOk = false;
-      if (c === "start" && !(/Roll when the GM says/.test(h) && /One roll/.test(h) && /Words you(?:'|&#39;)ll see/.test(h))) codexOk = false;
-      if (c === "strings" && !/5 over the DC, or a 20/.test(h)) codexOk = false;
+      if (c === "start" && !(/only when the GM says so/.test(h) && /works best/.test(h) && /At the table/.test(h) && /Words you(?:'|&#39;)ll see/.test(h))) codexOk = false;
+      if (c === "strings" && !/a strong hit, when you ask/.test(h)) codexOk = false;
       words += h.replace(/<[^>]+>/g, " ").split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;
     }
+    // ── The DC and the odds are the GM's alone (the user, 2026-12-27: «прибери складність, щоб видно лише ДМу») ──
+    {
+      // Everything a player can see or hover: the text, the tooltips — not the class names or data.
+      const seen = (h) => h.replace(/<select name="natureGuess"[\s\S]*?<\/select>/g, "").replace(/ (?:class|style|src|data-(?!tooltip)[\w-]+|name|value|id)="[^"]*"/g, "").replace(/&[a-z#0-9]+;/g, " ");
+      const leak = (h) => (seen(h).match(/\bDC\b[^<]{0,30}|\d+\s?%/) ?? [null])[0];
+      const forms = [...Object.keys(R.TECHNIQUES).map((t) => ({ _tTarget: "uiN", _tTech: t, _tSize: "against", _tApproach: "heart" })), { _tTarget: "uiN" }, { _tTarget: "uiN", _tMode: "ask" }, { _tTarget: "uiN", _tMode: "lie" }, { _tTarget: "uiN", _tMode: "read" },
+        { _tTarget: "uiN", _tResult: { technique: "appeal", grade: "failure", total: 9, dc: 14, rel: "plain", witnesses: true, audience: -2 } }, { _tTarget: "uiN", _tResult: { technique: "argument", grade: "botch", total: 3, dc: 14, rel: "wall" } }];
+      const enemyOf = pc("dcE"), wary = npc("dcN", "tyrant"); await BS.add("dcE", "dcN", { type: "enemy", attitude: 2 }); await SAM.setActorData(wary, { wary: ["dcE"], silence: ["dcE"] });
+      canvas.tokens.placeables.push(tok(enemyOf), tok(wary));
+      const player = [];
+      for (const f of forms) player.push(await render(P, "talk", f));
+      player.push(await render(enemyOf, "talk", { _tTarget: "dcN", _tTech: "demand" }), await render(P, "profile"), await render(P, "bonds", { _expandedBonds: new Set([BS.find("uiP", "uiN").id]) }), await render(N, "profile"));
+      for (const c of ["start", "roll", "people", "emo", "strings", "bonds"]) player.push(await render(P, "codex", { _codexCat: c }));
+      // a bond's own numbers — "+1 to your spell save DC" — are the player's sheet, not anybody's difficulty
+      const own = (h) => h.replace(/(?:spell save|maneuver|spell) DC/g, "");
+      const leaked = player.map((h) => leak(own(h))).filter(Boolean);
+      ok(`a player never sees the DC or the odds: ${forms.length + 1} roll forms, the results, their Profile and Bonds, the Codex${leaked.length ? ` — leaked: ${[...new Set(leaked)].join(" | ")}` : ""}`, player.every((h) => !bad(h)) && leaked.length === 0);
+      const hard = player[forms.length];
+      ok(`…only what makes it easier or harder, in words: a wary Enemy, on their guard, silent`, /harder — [^<]*wary of you — Enemy ●●/.test(hard) && /harder — [^<]*on their guard/.test(hard) && /harder — [^<]*their silence/.test(hard));
+      game.user.isGM = true;
+      const gm = await render(P, "talk", { _tTarget: "uiN", _tTech: "appeal", _tSize: "costly" });
+      ok(`…the GM sees both on the same form, marked as theirs`, /tsl-math-gm[^>]*>[\s\S]{0,120}vs DC 14[\s\S]{0,40}\d+%/.test(gm) && /tsl-gm-tag/.test(gm) && /tsl-x-phase[^>]*>[\s\S]{0,80}DC 14/.test(gm));
+      const gmRes = await render(P, "talk", { _tTarget: "uiN", _tResult: { technique: "appeal", grade: "failure", total: 9, dc: 14, rel: "plain" } });
+      ok(`…and in the result`, /DC 14/.test(gmRes));
+      // The card: written without the DC — it's one text for everyone — and added on the GM's own screen.
+      const cp = pc("dcP"), cn = npc("dcM", "tyrant"); await SS.add("dcP", "dcM", 1);
+      const dlg0 = globalThis.__dialogs.length;
+      await roll(cp, cn, { technique: "argument", size: "costly" }, [1]);
+      ok(`a miss that +5 can't mend (a natural 1): nobody is asked about the String`, globalThis.__dialogs.length === dlg0 && SS.countOn("dcP", "dcM") === 1);
+      const msg = globalThis.__cards[globalThis.__cards.length - 1], dcOf = msg.flags?.[SCOPE]?.dc;
+      const line = (old) => { const kids = old ? [{ remove() { kids.length = 0; } }] : []; const el = { html: "", querySelector: () => kids[0] ?? null, insertAdjacentHTML: (_p, h) => { el.html += h; kids.push({}); } };
+        return { el, kids, root: { querySelector: (s) => (s === ".tsl-x-roll" ? el : null), querySelectorAll: (s) => (s === ".tsl-x-vs" ? [...kids] : []) } }; };
+      const forGM = line(false); T.bindDc(msg, [forGM.root]); T.bindDc(msg, [forGM.root]);
+      game.user.isGM = false;
+      const forPlayer = line(false), oldCard = line(true); T.bindDc(msg, [forPlayer.root]); T.bindDc({ flags: {} }, [oldCard.root]);
+      ok(`the chat card has no DC in it; the GM's screen adds it, once; a player's takes it off a card from before`, !/\bDC\b/.test(msg.content) && dcOf === 14 && /vs DC 14/.test(forGM.el.html) && forGM.el.html.split("vs DC").length === 2
+        && forPlayer.el.html === "" && oldCard.kids.length === 0);
+      // "Burn your String?" — in words; asked only when +5 changes what they say.
+      const asks = (gmNow) => { game.user.isGM = gmNow; T.promptStringBurn(cp, cn, { technique: "argument", total: 11, dc: 14, grade: "failure", would: "success" }); const c = globalThis.__dialogs.at(-1).content; game.user.isGM = false; return c; };
+      const pAsk = asks(false), gAsk = asks(true);
+      ok(`the String after a miss is offered in words — what they say now, and what they'd say; the numbers are the GM's`, /So far: <b>No<\/b>/.test(pAsk) && /it becomes: <b>They do it — for a price<\/b>/.test(pAsk) && !/14|\bDC\b/.test(pAsk) && /11 against DC 14/.test(gAsk));
+      game.user.isGM = false;
+    }
+    // ── What goes with what: the Codex's table is the rules themselves ──
+    {
+      const h = await render(P, "codex", { _codexCat: "roll" });
+      const rows = [...(h.match(/tsl-cx-mx"[\s\S]*?<\/table>/) ?? [""])[0].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => c[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").trim()));
+      const after = (re) => rows[rows.findIndex((r) => r.length === 1 && re.test(r[0])) + 1] ?? [];
+      const cols = (re, fn) => { const r = after(re); return r.length === 3 && R.APPROACH_ORDER.every((ap, i) => { const want = fn(ap); return want.length > 0 && want.every((w) => r[i].includes(w)) && others(ap, fn).every((w) => !r[i].includes(w)); }); };
+      const others = (ap, fn) => R.APPROACH_ORDER.filter((x) => x !== ap).flatMap(fn);
+      ok(`the Codex says what goes with what — a column an approach: natures it works best and worst on, the emotions and bonds that help it`, cols(/Works best on/, (ap) => R.SOCIAL_ARCHETYPES.filter((a) => a.key === ap).map((a) => a.label))
+        && cols(/Works worst on/, (ap) => R.SOCIAL_ARCHETYPES.filter((a) => a.wall === ap).map((a) => a.label))
+        && cols(/Their emotion helps/, (ap) => R.EMOTION_ORDER.filter((e) => R.EMOTIONS[e].opens === ap).map((e) => R.EMOTIONS[e].label))
+        && cols(/Your bond helps/, (ap) => R.BOND_TYPES.filter((b) => b.school === R.APPROACHES[ap].school).map((b) => b.label))
+        && after(/You ask plainly/).every((c, i) => c.includes(["Demand", "Appeal", "Argument"][i])));
+      const ppl = await render(P, "codex", { _codexCat: "people" });
+      ok(`…and why, for each of the nine`, R.SOCIAL_ARCHETYPES.every((a) => a.why && ppl.includes(foundry.utils.escapeHTML(a.why))));
+      // One word for one thing: no "key" or "wall", no Leanings, no second set of names for the approaches.
+      const words = [h, ppl]; for (const c of ["start", "emo", "strings", "bonds", "gm"]) words.push(await render(P, "codex", { _codexCat: c }));
+      for (const t of ["appeal", "argument", "demand", "deceive", "read", "provoke"]) words.push(await render(P, "talk", { _tTarget: "uiN", _tTech: t }));
+      words.push(await render(P, "profile"));
+      game.user.isGM = true; words.push(await render(N, "profile")); game.user.isGM = false;
+      const jargon = words.map((x) => (x.replace(/\bLeverage\b/g, "").replace(/ (?:class|style|src|data-(?!tooltip)[\w-]+|name|value|id)="[^"]*"/g, "").match(/\b(?:key|wall|keys|walls|Leanings?|foreign ground|leverage)\b/i) ?? [null])[0]).filter(Boolean);
+      ok(`no jargon on the players' screens${jargon.length ? ` — found: ${[...new Set(jargon)].join(", ")}` : ""}`, jargon.length === 0);
+    }
+    // ── A long list stays short ──
+    { const L0 = pc("lgP"); const toks = [tok(L0)];
+      for (let i = 0; i < 12; i++) { const x = npc("lgN" + i, "tyrant"); x.name = "Guest " + i; toks.push(tok(x)); await BS.add("lgP", x.id, { type: "ally", attitude: 1 }); await SS.add("lgP", x.id, 1); }
+      const wasT = canvas.tokens.placeables; canvas.tokens.placeables = toks;
+      const prof = await render(L0, "profile"), all = await render(L0, "profile", { _peopleAll: true }), bondsL = await render(L0, "bonds");
+      canvas.tokens.placeables = wasT;
+      ok(`twelve bonds and twelve Strings: the first tab shows four people and “Show all (12)”, nothing opened by itself`, !bad(prof) && (prof.match(/class="tsl-sr /g) ?? []).length === 4 && /Show all \(12\)/.test(prof) && !/tsl-sr-acts/.test(prof)
+        && (all.match(/class="tsl-sr /g) ?? []).length === 12 && /Show fewer/.test(all));
+      ok(`…and Bonds a line each, all shut, with a search and “Here” / “With a String”`, !bad(bondsL) && (bondsL.match(/data-bond-row/g) ?? []).length === 12 && !/tsl-bond-body/.test(bondsL) && /data-bond-search/.test(bondsL) && (bondsL.match(/data-bond-filter=/g) ?? []).length === 3); }
     ok(`Codex: every page renders for a player (no GM page) — ${words} words`, codexOk);
     game.user.isGM = true;
     // ── The GM's own hand: everything on a character, at once, no roll ──
@@ -1674,8 +1831,8 @@ if (require.main === module) (async () => {
       const open = await render(N, "bonds", { _stateOpen: true });
       const npcFirst = await render(N, "profile");
       ok(`the GM sees Change on the strip; it opens every emotion as a switch — and on the NPC's first tab they're all there already`, !bad(gmStrip) && /data-state-open/.test(gmStrip) && !/data-state-emo/.test(gmStrip)
-        && !bad(open) && (open.match(/data-state-emo="/g) ?? []).length === 5 && !/data-state-scar/.test(open)
-        && !bad(npcFirst) && (npcFirst.match(/data-state-emo="/g) ?? []).length === 5 && npcFirst.indexOf("What weighs on them") < npcFirst.indexOf("Nature"));
+        && !bad(open) && (open.match(/class="tsl-tile[ "]/g) ?? []).length === 5 && !/data-state-scar/.test(open)
+        && !bad(npcFirst) && (npcFirst.match(/class="tsl-tile[ "]/g) ?? []).length === 5 && npcFirst.indexOf(">Emotion<") < npcFirst.indexOf("Nature"));
       const pcOpen = await render(Q, "profile", { _stateOpen: true });
       ok(`…on a character, the same five — and nobody is asked “toward whom”: an emotion is toward everyone; each switch says what it gives, takes and drives to`, !bad(pcOpen) && !/data-state-scar=/.test(pcOpen) && !/tsl-state-toward/.test(pcOpen)
         && /Gives:/.test(pcOpen) && /Takes:/.test(pcOpen) && /no strength left/.test(pcOpen) && /Drives to:/.test(pcOpen) && /Mourning/.test(pcOpen));
@@ -1707,25 +1864,25 @@ if (require.main === module) (async () => {
       await BS.remove("uiP", BS.find("uiP", "uiW").id);
       if (!SS.countOn("uiP", "uiN")) await SS.add("uiP", "uiN", 1);
       const first = await render(P, "profile");
-      ok(`the first tab: the Strings at hand — who here you have something on, and what to do with it now`, !bad(first) && /Strings — here/.test(first)
+      ok(`the first tab: the people here — whom you have something on, and what to do with it now`, !bad(first) && /People here/.test(first)
         && /data-remind-on="uiN"/.test(first) && /data-pull-on="uiN" data-mode="strike"/.test(first) && /data-pull-on="uiN" data-mode="guard"/.test(first) && /data-invest="uiN"/.test(first)
-        && first.indexOf("Strings — here") < first.indexOf("Leanings"));
+        && first.indexOf("People here") < first.indexOf(">Archetype<"));
       const bondsShut = await render(P, "bonds");
       ok(`every bond shows what it gives without opening it: per ●, the aura, ●●, ●●●`, !bad(bondsShut) && /tsl-bp-gives/.test(bondsShut) && /tsl-bp-box/.test(bondsShut) && /Caption &amp; notes|Caption & notes/.test(bondsShut));
       const readNo = await render(P, "talk", { _tTarget: "uiN", _tTech: "provoke" });
       ok(`the Read: nothing to pick — the way is what you look for (the user, 2026-11-20: «Спосіб і є питання»); the Roll button is ready`, !bad(readNo) && !/data-read-q=/.test(readNo) && !/data-t-roll disabled/.test(readNo)
-        && /What would close them\?/.test(readNo) && /What do they fear\?/.test(readNo) && !/What do you look for\?/.test(readNo));
+        && /What works worst on them\?/.test(readNo) && /What do they fear\?/.test(readNo) && !/What do you look for\?/.test(readNo));
     }
     {
       const rp = pc("rqP"), rn = npc("rqN", "tyrant");
       canvas.tokens.placeables.push({ actor: rp, visible: true, document: { hidden: false } }, { actor: rn, visible: true, document: { hidden: false } });
       const before = globalThis.__dialogCount;
       await roll(rp, rn, { technique: "confide" }, [20, 5]);
-      ok(`…and on a strong hit both are found — what opens them and what they long for, told straight; no question asked after the roll`,
+      ok(`…and on a strong hit both are found — what works best on them and what they long for, told straight; no question asked after the roll`,
         globalThis.__dialogCount === before && SAM.getKnown(rn).desire && SAM.getKnown(rn).key && !/data-tsl-tell/.test(lastCard()));
       // Naming the nature opens its card — but what they want and fear still has to come out in play.
       await SAM.setRevealed(rn, true);
-      ok(`a named nature opens its card (key, wall, price…) — not what they themselves want and fear`,
+      ok(`a named nature opens its card (what works best and worst, the price…) — not what they themselves want and fear`,
         SAM.getKnown(rn).wall && SAM.getKnown(rn).price && !SAM.getKnown(rn).fear && T.openQuestions(rn).includes("fear"));
       // The String is a switch, either way; a player's on an NPC's side goes through the GM.
       const had = SS.countOn("uiP", "uiN");
@@ -1778,10 +1935,10 @@ if (require.main === module) (async () => {
     await R.TSLEmotions.add(N, "hopeless", { by: "uiP" });
     const mourning = await render(N, "talk");
     await R.TSLEmotions.add(N, "insecure", { by: "uiP" });
-    ok(`…what they feel stands in the way it opens, not in a row of its own: Frightened — Pressure with advantage; Grieving — their wall (Reason) cancelled; on their key nothing more`,
+    ok(`…what they feel stands with the approach it helps, not in a row of its own: Frightened — Pressure with advantage; Grieving — Reason, which works worst on them, a normal roll; on what works best nothing more`,
       !/class="tsl-emos"/.test(sheet) && !/tsl-take--open/.test(sheet)
       && /tsl-take--plain tsl-take--open/.test(afraid) && /advantage — they(?:'|&#39;)re Frightened/.test(afraid)
-      && /tsl-take--wall tsl-take--open/.test(mourning) && /they(?:'|&#39;)re Grieving: it cancels their wall/.test(mourning));
+      && /tsl-take--wall tsl-take--open/.test(mourning) && /a normal roll — works worst on them, but they(?:'|&#39;)re Grieving/.test(mourning));
     ok(`…“no String on anyone yet” is said once, not under every move`, sheet.split("They hold no String on anyone yet.").length <= 2);
     ok(`…and what the talk did, marked there with no roll: the emotions the words left — all five, toward no one in particular`, /From the talk/.test(sheet)
       && /data-gm-feel="frightened"/.test(sheet) && /tsl-feel on" data-gm-feel="insecure"/.test(sheet) && /data-gm-feel="guilty"/.test(sheet) && !/data-toward/.test(sheet));
@@ -1998,7 +2155,7 @@ if (require.main === module) (async () => {
         gn.effects.push({ id: "charmed000000000", name: "Charmed", statuses: new Set(["charmed"]), flags: {} });
         const app = Object.assign(new R.SocialFencingApp(gp), { _tMode: "ask" });
         const html = app._askPanel(gp, gn, { isPC: true });
-        ok(`a guessed wall under a Charmed is marked as the party's guess, not told as a fact`, T.guessRelation(gn, "reason") === "wall" && T.knownRelation(gn, "reason") === "unknown" && /your guess: their wall — but they(?:'|&#39;)re Charmed/.test(html) && !/>\s*their wall — but/.test(html));
+        ok(`a guess that this way works worst, under a Charmed, is marked as the party's guess, not told as a fact`, T.guessRelation(gn, "reason") === "wall" && T.knownRelation(gn, "reason") === "unknown" && /your guess: works worst — but they(?:'|&#39;)re Charmed/.test(html) && !/>\s*works worst on them — but/.test(html));
       }
 
       // A Seduce that works leaves it: the system's condition, with whose charm it is.
@@ -2182,6 +2339,7 @@ if (require.main === module) (async () => {
       await SS.add("abR", "abRi", 1);
       await SS.invest(r, ri);
       ok(`…invested in a hostile bond, it makes peace: −1 ●`, bond("abR", "abRi") === "rival1");
+      if (!SS.countOn("abR", "abF")) await SS.add("abR", "abF", 1);
       game.user.isGM = false;
       const pBonds = await render(r, "bonds", { _expandedBonds: new Set([BS.find("abR", "abF").id]) });
       game.user.isGM = true;

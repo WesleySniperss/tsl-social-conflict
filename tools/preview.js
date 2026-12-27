@@ -129,7 +129,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     app._tab = tab; Object.assign(app, extra);
     const html = await safe(async () => app._buildHTML(await app.getData()));
     game.user.isGM = true;
-    return windowHTML({ id: `tsl-social-fencing-${actor.id}`, classes: ["tsl-fencing"], title: app.title, width: 520, inner: html });
+    return windowHTML({ id: `tsl-social-fencing-${actor.id}`, classes: ["tsl-fencing", "tsl-m3"], title: app.title, width: 560, height: 760, inner: html });
   };
 
   // ── Chat cards from the real pipeline: an evening at the river gate ──
@@ -161,9 +161,12 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     cards.push({ speaker: { alias: "Captain Roell" }, content: AB._card(roell, lyra, ex, [{ html: AB.fill(ex.outcomes[1].result, { pc: "Lyra Vane", npc: "Captain Roell", who: "Mira Ashgrove" }), tone: "bad" }, { html: "The String is spent.", tone: "" }]) });
     await SS.remind(lyra, roell, { size: "costly" });
   }
-  const li = (c) => `<li class="chat-message message flexcol"><header class="message-header flexrow"><h4 class="message-sender">${c.speaker?.alias ?? "Lyra Vane"}</h4><span class="message-metadata"><time class="message-timestamp">just now</time></span></header><div class="message-content">${c.content ?? ""}</div></li>`;
+  const li = (c) => `<li class="chat-message message flexcol theme-light"><header class="message-header flexrow"><h4 class="message-sender">${c.speaker?.alias ?? "Lyra Vane"}</h4><span class="message-metadata"><time class="message-timestamp">just now</time></span></header><div class="message-content">${c.content ?? ""}</div></li>`;
+  // What a GM's screen adds to a card (TSLTalk.bindDc): this page has no live DOM.
+  const forGM = (c) => { const dc = c.flags?.["tsl-social-conflict"]?.dc; return Number.isFinite(dc) ? { ...c, content: c.content.replace(/(<div class="tsl-x-roll">[\s\S]*?)(<\/div>)/, `$1${T.dcTag(dc)}$2`) } : c; };
+  page("chat-player", `<section id="shot-chat" class="sidebar-tab chat-sidebar"><ol id="chat-log" class="chat-log plain">${cards.slice(0, 4).map(li).join("")}</ol></section>`, 340, 1700);
   for (let i = 0; i < cards.length; i += 4) {
-    page(`chat-${i / 4 + 1}`, `<section id="shot-chat" class="sidebar-tab chat-sidebar"><ol id="chat-log" class="chat-log plain">${cards.slice(i, i + 4).map(li).join("")}</ol></section>`, 340, 1700);
+    page(`chat-${i / 4 + 1}`, `<section id="shot-chat" class="sidebar-tab chat-sidebar"><ol id="chat-log" class="chat-log plain">${cards.slice(i, i + 4).map(forGM).map(li).join("")}</ol></section>`, 340, 1700);
   }
 
   // Sister Ilse: unread, her Desire known, Guilty (Mira's words), and a lie of Lyra's on record.
@@ -185,7 +188,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
   page("chronicle-state-player", await chron(lyra, "talk", { _stateOpen: true, _tTarget: "roell" }, "player"), 560, 1000);
   page("chronicle-talk-readq", await chron(lyra, "talk", { _tTarget: "ilse", _tTech: "provoke" }, "player"), 560, 1250);
   page("chronicle-talk-allin", await chron(lyra, "talk", { _tTarget: "ilse", _tTech: "blackmail" }, "player"), 560, 1250);   // all in with nothing on record: not locked — the form says what the record would add
-  page("chronicle-talk-player", await chron(mira, "talk", { _tTarget: "ilse", _tTech: "appeal", _tSize: "costly", _tHelper: "lyra", _tLever: "desire", _tWitnesses: true }, "player"), 560, 1250);
+  page("chronicle-talk-player", await chron(mira, "talk", { _tTarget: "ilse", _tTech: "appeal", _tSize: "costly", _tLever: "desire", _tWitnesses: true }, "player"), 560, 1250);
   page("chronicle-talk-blackmail", await chron(mira, "talk", { _tTarget: "ilse", _tTech: "blackmail", _tSize: "against" }, "player"), 560, 1150);
   // Mira's Anger: its power once per short rest (3.23).
   page("chronicle-profile-power", await chron(mira, "profile", {}, "player"), 560, 900);
@@ -229,7 +232,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     app._fit({ clientWidth: 878, clientHeight: 530, querySelector: () => null });   // what the window does once it's open
     app._sel = sel;
     const inner = await safe(() => app._renderHTML());
-    return windowHTML({ id: mode === "world" ? "tsl-relationship-visualizer" : "tsl-scene-visualizer", classes: ["tsl-viz"], title: mode === "world" ? "Web of Bonds" : "Social Scene", width: 900, height: 700, inner });
+    return windowHTML({ id: mode === "world" ? "tsl-relationship-visualizer" : "tsl-scene-visualizer", classes: ["tsl-viz", "tsl-m3"], title: mode === "world" ? "Web of Bonds" : "Social Scene", width: 900, height: 700, inner });
   };
   page("scene-scene", await board("scene"), 940, 760);
   page("scene-world", await board("world"), 940, 760);
