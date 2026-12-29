@@ -53,7 +53,7 @@ A column is one approach, and everything that belongs to it. The Codex in the ga
 | **Their emotion helps** (advantage) | Angry, Frightened | Guilty, Ashamed | Grieving |
 | **Your bond helps** (+1 a ●) | Rival, Enemy | Friend, Family, Crush, Lover, Mentor, Protégé | Ally, Sworn, Liege, Confidant |
 | **When it works** | no price, but they take a String on you: they'll remember who made them | their price | their price |
-| **When it misses** | no | you showed your heart: a String on you, on any miss | no |
+| **When it misses** | no | now they know how you feel: a String on you, on any miss | no |
 
 - **Asks** are sized by what they cost *them*: a small one (a favour, a door) is easier, a costly one is as it is, one against their interests or loyalties is harder. Nothing is locked: against their interests, say what makes them listen, and the GM decides whether it's worth a roll. With nothing of it on record, the form says so.
 - **All in** works at any size and is never locked either: what you hold over someone may have come from anyone. What the party has on record adds +2. It always leaves a mark:
@@ -88,26 +88,26 @@ Only the GM sees how hard someone is to move: under their name, on the roll form
 
 | Result | When | What happens |
 |---|---|---|
-| **Strong hit** | 5 more than needed, or a 20 | Yes — and you take a **String** on them. An Appeal or an Argument still has a price: pay it, or let that String pay. |
-| **Hit** | enough | Yes. To an Appeal or an Argument, "yes, but": their nature names the price. Pay it, or walk away. |
+| **Strong hit** | 5 more than needed, or a 20 | Yes — and you take a **String** on them. An Appeal or an Argument still has a price: pay it and keep the String, or give the String up and pay nothing. |
+| **Hit** | enough | Yes. An Appeal or an Argument has the **price of a yes**: their nature names it. Pay it, or walk away, and they won't do it. |
 | **Miss** | not enough | No. From the heart, a String on you; after an all-in, or a Provoke, their nature's **emotion**. Whether they'll hear the same thing again is the GM's call. |
 | **Bad miss** | 5 less than needed, or a 1 | No — and they hit back: their emotion and a String on you. If they believe a lie of yours, it comes out. |
 
-After a miss you may burn a String of yours on them for +5; the module asks when that would change the answer. A roll never changes a bond, and a read never wins a String.
+After a miss you may spend a String of yours on them for +5; the module asks when that would change the answer. A roll never changes a bond, and a read never wins a String.
 
 **In private, or before witnesses.** Before an ask, say who is watching. Before witnesses a no shames you (Ashamed), and the audience changes them, too: some natures bend (+2, after the dice), most harden (−2). For a whole court, the GM makes the scene public from the Social Scene's header.
 
 ## Emotions
 
-Five emotions, on anyone — a player character or an NPC — one at a time, toward everyone. An emotion is **a character for a while**, like a compulsion in Vampire: it gives a **strength** and takes something, on the sheet by itself, in a talk and in a fight alike. Some give a **power** once per short rest, and each **drives** you to one thing. It shows as a status on the token (and, in Level Up, in the system's effects panel); the GM can also toggle it from the Token HUD.
+Five emotions, on anyone — a player character or an NPC — one at a time, toward everyone. An emotion is **a character for a while**, like a compulsion in Vampire: it **gives** something and **takes** something, on the sheet by itself, in a talk and in a fight alike. Some give a **power** once per short rest. And each says what you have to do **to let it go**. It shows as a status on the token (and, in Level Up, in the system's effects panel); the GM can also toggle it from the Token HUD.
 
-| Emotion | Gives | Takes | Drives to — until it's done |
+| Emotion | Gives | Takes | To let it go |
 |---|---|---|---|
-| **Angry** — strength without sight | Intimidation with advantage; once per short rest, **Fury**: one attack with advantage | Insight, Perception with disadvantage | **Outburst**: smash or break something — or insult the one who angered you |
-| **Frightened** — eyes without nerve | Perception with advantage; Disengage as a bonus action | Wisdom saves with disadvantage, while what frightened you is in sight | **Escape**: get away from it, somewhere safe — or give in to it |
-| **Guilty** — sincerity without lies | Insight with advantage; once per short rest, **Take the blow**: as a reaction, take a hit meant for an ally within 5 ft | Deception with disadvantage | **Atonement**: do something real for the one you wronged |
-| **Ashamed** — unseen without footing | Stealth with advantage; once per short rest, **Vanish**: Hide as a bonus action | −1 to attack rolls and saving throws | **Support**: someone close stands by you, in word or deed |
-| **Grieving** — fearlessness without strength | can't be frightened (immune to the condition) | initiative, Persuasion with disadvantage | **Mourning**: let someone comfort you — or honour what you lost |
+| **Angry** | Intimidation with advantage; once per short rest, **Fury**: one attack with advantage | Insight, Perception with disadvantage | Smash or break something — or insult the one who angered you |
+| **Frightened** | Perception with advantage; Disengage as a bonus action | Wisdom saves with disadvantage, while what frightened you is in sight | Get away from what frightened you, somewhere safe — or give in to it |
+| **Guilty** | Insight with advantage; once per short rest, **Take the blow**: as a reaction, take a hit meant for an ally within 5 ft | Deception with disadvantage | Do something real for the one you wronged: confess, repay, protect them |
+| **Ashamed** | Stealth with advantage; once per short rest, **Vanish**: Hide as a bonus action | −1 to attack rolls and saving throws | Let someone close support you, in word or deed |
+| **Grieving** | can't be frightened (immune to the condition) | initiative, Persuasion with disadvantage | Let someone comfort you — or honour what you lost |
 
 **Others can play on it.** The right approach against someone's emotion rolls with **advantage** — Pressure on Anger and Fear, Heart on Guilt and Shame, Reason on Grief. Against the approach that works worst on them, the two cancel out: a normal roll. A Frightened Tyrant can be pressed; a Guilty Duelist can be asked from the heart.
 
@@ -122,7 +122,7 @@ Five emotions, on anyone — a player character or an NPC — one at a time, tow
 
 A new emotion pushes out the one before; the same one again simply stays.
 
-**How it goes.** Do what it drives you to: the GM says it's done, it goes, and your character takes D&D **Inspiration**, the way the game rewards playing a flaw. A player can't just switch one off: click it, and the GM gets a card to confirm. A friend's comfort lets it go too, with no reward — except Shame and Grief, which drive to exactly that. Not done, it calms down by itself after a **long rest**, with no reward.
+**How it goes.** Do that one thing in the scene: the GM says it's done, the emotion goes, and your character takes D&D **Inspiration**, the way the game rewards playing a flaw. A player can't just switch one off: click it, and the GM gets a card to confirm. Not done, it passes by itself after a **long rest**, with no reward. The GM can also simply take it off.
 
 **Frightened is the system's own condition**, not a second one beside it. Put it on from the Token HUD, from the Chronicle or by a spell: it's one status, with the system's icon and rule text, and what this module adds after it. A spell's Frightened ends when the spell does; the module never takes it off by itself. Anyone immune to the condition can't be made to feel it. Fear's weakness follows sight: while whoever frightened you has a token on the same map, Wisdom saves go with disadvantage; once they're gone, it lifts.
 
@@ -147,28 +147,39 @@ The natures follow Karen Horney's three ways of coping with people, and each is 
 | Hermit | Reason | Pressure | Values knowledge and a precise question. Shuts the door on shouting. |
 | Broker | Reason | Heart | Counts the profit. Feelings aren't in the ledger. |
 
-Each nature also has its own price for a "yes, but", its own way to hit back and the emotion that leaves, its own way with an audience, and what such a person wants and dreads when the GM wrote nothing of their own. Nothing before the roll gives a nature away: the second die is rolled after the first, and the result shows it.
+Each nature also has its own price for a "yes", its own way to hit back and the emotion that leaves, its own way with an audience, and what such a person wants, dreads and would never do when the GM wrote nothing of their own. Nothing before the roll gives a nature away: the second die is rolled after the first, and the result shows it.
 
 An NPC the GM never set up has a nature all the same: one falls to them by itself, always the same one, until the GM picks another.
 
 ### Reading people
 
-The way you read someone is what you look for: a hit finds its first thing, a strong hit both, told straight on the card for the whole party. What the party already knows is skipped.
+Pick what you want to find out, and roll the way that reaches it. A hit tells you that, straight on the card, for the whole party; a strong hit tells one more thing from the same line. What the party already knows is ticked off.
 
-| You… | A hit finds | A strong hit, too | If you miss |
-|---|---|---|---|
-| **Watch** — say little, watch how they answer | whether they're telling the truth | what they're after right now | nothing: watching is safe |
-| **Provoke** — needle them until they say too much | what works worst on them | what they fear | they hit back: their emotion on you |
-| **Confide** — open up, so they open up too | what works best on them | what they really want | you showed your heart: a String on you |
-| **Question** — press their story until it stops adding up | whether they bend or harden before witnesses | what they'd want in return | they're on their guard: your next roll against them is harder |
+| You… | What you can find out | If you miss |
+|---|---|---|
+| **Watch** — say little, watch how they answer | whether they're telling the truth · what they're after right now | nothing: watching is safe |
+| **Provoke** — needle them until they say too much | what works worst on them · what they fear | they don't take the bait, and you're left with an emotion |
+| **Confide** — open up, so they open up too | what works best on them · what they really want | they know about you now, and told you nothing: a String on you |
+| **Question** — press their story until it stops adding up | whether they bend or harden before witnesses · what they'd want in return · what they'll never do | they're on their guard: your next roll against them is harder |
 
 A read by an approach meets their nature like anything said that way, and the dice show it.
 
-**Something to go on, always.** Every answer comes with a line of what you see, one of twenty for each nature and each question, so a read gives the players something even when the GM wrote nothing about this person ("By the look of it: an unexpected kindness makes them look for the hook in it"). Where the GM wrote their own Desire, Fear or Agenda, that is told instead. Whether they're telling the truth, the GM says with one click on the card — *True*, *A lie*, *Not all of it* — and everyone reads what gave it away.
+**Something to go on, always.** A read that hits says the answer in plain words, and what gave it away: one of twenty lines for each nature and each question. That holds even when the GM wrote nothing about this person: then their nature answers for them. Where the GM wrote their own Desire, Fear, Line or Agenda, that is told instead; where the dice did (below), the card tells it and how it shows. Whether they're telling the truth, the GM says with one click on the card — *True*, *A lie*, *Not all of it* — and everyone reads what gave it away.
 
-**Signs, and your guess.** Every read that hits also notices a sign of who they really are, one of forty per nature ("You notice: they test small commands to see who jumps"), and the GM can let more show in the talk, with no roll. Talk keeps them under the person's name. From the signs the party puts a guess forward — *Who are they, you think?* — and the approach buttons show what would work if it's right. The dice follow the truth: the card says when a roll doesn't fit the guess.
+**Signs, and your guess.** Every read that hits also notices a sign of who they really are, one of forty per nature ("You notice: their eyes go first to who holds the power in any room"), and the GM can show more in the talk, with no roll: on the NPC's Talk tab, pick what the players are trying to find out, and there's a line for it. Talk keeps them under the person's name. From the signs the party puts a guess forward — *Who are they, you think?* — and the approach buttons show what would work if it's right. The dice follow the truth: the card says when a roll doesn't fit the guess.
 
-Once the party knows what works best on someone and what works worst, the nature is **named** and its card opens. What they themselves want and fear still has to come out in play.
+Once the party knows what works best on someone and what works worst, the nature is **named** and its card opens. What they themselves want, fear and won't do still has to come out in play.
+
+### The dossier, and its dice
+
+An NPC's Profile has five short fields for the GM: **Manner** (how they talk and act), **Agenda** (what they want from the party right now), **Desire** (what they want most) and **Fear** (what they fear most) — whoever plays on either has +2 — and **the Line** (what they'll never do: an ask that crosses it is refused, no roll). Write your own, or press the dice beside a field; *Fill in at random* fills every empty one at once, from the NPC's Talk tab as well.
+
+There are over 700 lines: for each field, at least fifty that fit anyone, and ten more for each nature. Each but a Manner comes with **how to show it**, so the GM has something to play at once:
+
+> **Fear:** That they'll be sent back to prison.
+> **How to show it:** At the word "watch" they look round at the door.
+
+A Read that finds it tells the players both. The dice never give two people in your world the same line, and they leave alone your own words and whatever the party already knows. A field left empty, their nature answers for.
 
 ## Strings and bonds
 
@@ -180,8 +191,8 @@ A **String** is something you have on someone: a debt, a secret, a weakness you 
   - **Remind them** — instead of a roll: they agree. Against their interests, the GM says what it would take;
   - **+5** after a miss against them;
   - **Invest** it in your bond: +1 ●, or −1 ● on a hostile one (a step to peace); with no bond yet, you choose what you become to each other;
-  - **Pull** it in a fight: Strike gives +5 to your next attack, check or save against them; Guard gives +5 AC until the start of your next turn. Either is a real effect on your sheet that ends itself;
-  - **Quits**: when they pull theirs on you, answer with yours, and both burn.
+  - **In a fight**: Strike gives +5 to your next attack, check or save against them; Guard gives +5 AC until the start of your next turn. Either is a real effect on your sheet that ends itself;
+  - **Quits**: when they use theirs on you, answer with yours, and both are gone.
 
 A roll on which a String was spent moves no others.
 
@@ -196,11 +207,11 @@ A **bond** is who you are to each other, and how deep it runs: ●, ●● or �
 
 ## What an NPC does with a String
 
-Each NPC has three moves, and each costs the String they hold on that character.
+Each NPC has three moves, and each costs the String they have on that character.
 
 - **At your roll, after the dice**, the GM is asked whether to spend it. Tyrant, Schemer, Duelist strike back: −5. Martyr, Idol, Caretaker make you feel it: you win, and carry their emotion. Zealot, Hermit, Broker set the terms: you win, and pay their price.
-- **In the talk, and beyond the scene** — the two moves of their nature. The GM uses them from the NPC's Talk tab. A chat card asks the player for an answer (give in, and take Inspiration; or refuse, and pay for it), or the GM marks how a deadline ended. If you hold a String on them, you can answer with it: Quits.
-- **When a roll would give them a second String on you**, they can't hold two, so the GM is asked at once whether they use the one they have. Lean on the same person again and again, and it costs you.
+- **In the talk, and beyond the scene** — the two moves of their nature. The GM uses them from the NPC's Talk tab. A chat card asks the player for an answer (give in, and take Inspiration; or refuse, and pay for it), or the GM marks how a deadline ended. If you have a String on them, you can answer with it: Quits.
+- **When a roll would give them a second String on you**, there are never two, so the GM is asked at once whether they use the one they have. Lean on the same person again and again, and it costs you.
 
 | Nature | In the talk | Beyond the scene |
 |---|---|---|
@@ -219,12 +230,12 @@ A move is a tell: the players see its name, and an NPC moves as who they really 
 ## Windows
 
 - **Chronicle**: right-click a token, then the address-book button. At the top of every tab but the first: the emotion they carry; **×** lets it go (a player's goes to the GM to confirm), **Change** opens all five as switches. The **?** beside the tabs shows what each part of the window is for; it's off until you ask. The system's own conditions stay with the system: the token HUD. Four tabs:
-  - *Profile* — where the Chronicle opens. The emotion they carry, with what it gives, takes and drives to, and the five as switches (the GM on anyone, a player on their own character). *People here* — whoever on this map you have a bond or a String with, a line each, and what to do with a String of yours (Remind them, Strike +5, Guard +5 AC, Invest); four at first, the rest behind *Show all*. A player character's **archetype**: 4 dots over Pressure, Heart and Reason, at most 3 in one; each is +1 on that approach and +1 to two social skills on the sheet, on every check (Pressure: Intimidation and Deception; Heart: Insight and Persuasion; Reason: Deception and Persuasion; a skill two share adds both, up to +3). Their maneuvers, best first. For an NPC: the nature, the dossier and the Agenda for the GM; for players, what the party has learned.
-  - *Bonds* — a line for each relationship: the type, the dots and the Strings both ways. With many, search by name or show only those here, or those with a String. A String is a switch: click it to mark it or take it off by hand. A click on a line opens what the bond gives, its ●● and ●●●, Invest and Pull, the caption for the map and your notes. *Add a bond* — with anyone: by name, by dragging an actor in from the sidebar, or from the map.
-  - *Talk* — who you're talking to (your target on the map), the Strings between you, their emotion, what the party knows, the signs and your guess; and, when the GM calls for a roll, the four buttons. What counts and the Roll button stay at the bottom of the window. On an NPC's own sheet this tab is the GM's live screen: what works on them and what to act out, their price, how they hit back, what they want and fear; an eye beside each fact to mark that it came out; the emotions the talk left, on them and on the characters here; the lies they believe; their three moves; and buttons to roll as any character on the scene.
+  - *Profile* — where the Chronicle opens. The emotion they carry, with what it gives, what it takes and what lets it go, and the five as switches (the GM on anyone, a player on their own character). *People here* — whoever on this map you have a bond or a String with, a line each, and what to do with a String of yours (Remind them, Strike +5, Guard +5 AC, Invest); four at first, the rest behind *Show all*. A player character's **archetype**: 4 dots over Pressure, Heart and Reason, at most 3 in one; each is +1 on that approach and +1 to two social skills on the sheet, on every check (Pressure: Intimidation and Deception; Heart: Insight and Persuasion; Reason: Deception and Persuasion; a skill two share adds both, up to +3). Their maneuvers, best first. For an NPC: the nature and the dossier with its dice, for the GM; for players, what the party has learned.
+  - *Bonds* — a line for each relationship: the type, the dots and the Strings both ways. With many, search by name or show only those here, or those with a String. A String is a switch: click it to mark it or take it off by hand. A click on a line opens what the bond gives, its ●● and ●●●, what to do with a String of yours, the caption for the map and your notes. *Add a bond* — with anyone: by name, by dragging an actor in from the sidebar, or from the map.
+  - *Talk* — who you're talking to (your target on the map), the Strings between you, their emotion, what the party knows, the signs and your guess; and, when the GM calls for a roll, the four buttons. What counts and the Roll button stay at the bottom of the window. On an NPC's own sheet this tab is the GM's live screen: what works on them and what to act out, their price, how they hit back, how they carry themselves, what they're after, what they want, fear and will never do, each with how it shows; an eye beside each fact to mark that it came out; the emotions the talk left, on them and on the characters here; a hint to show for whatever the players are trying to find out; the lies they believe; their three moves; and buttons to roll as any character on the scene.
   - *Codex* — the in-game manual: how to play, the roll (with "What goes with what — and why"), people, emotions, Strings, bonds, and a page for the GM. Each page opens with one plain sentence.
 - **Social Scene**: the **Social** button on the VTools toolbar. A relationship map for everyone:
-  - portraits with their names (and a caption under the name), bonds as lines (thicker = stronger, dashed = hostile) labelled with the bond and its caption, Strings as arrows from who holds one to whom, emotions and named natures; on a crowded board the lines show only their dots until you pick someone;
+  - portraits with their names (and a caption under the name), bonds as lines (thicker = stronger, dashed = hostile) labelled with the bond and its caption, Strings as arrows from who has one to whom, emotions and named natures; on a crowded board the lines show only their dots until you pick someone;
   - drag a portrait or a caption to move it, drag the background to pan, the wheel zooms; a click shows who someone is and what ties them (the Chronicle opens from its button there);
   - captions pinned to the board — a place, a faction, a rumour — for everyone;
   - where the GM puts people, everyone sees; a player's drags arrange only their own view;
@@ -245,6 +256,10 @@ Updating to 3.3 adds two script files, and 3.9 two more (`abilities.js`, `bond-p
 Upgrading from 2.x: the first world load removes the old v2 states, wounds, scars and auras from sheets; v3's emotions replace them. Bonds, Strings, dossiers and natures are kept. Upgrading from 3.18–3.21: the GM's first load removes the scars of those versions.
 
 Requires the **vtools** module.
+
+## Thanks
+
+The lines of the dossier's dice were written for this module. What makes a good one we learned from other people's advice and tables: a secret is only worth having with its sign, a want is better with someone else in it, and one odd habit is enough. Among them: *Maze Rats* by Ben Milton, [d66 NPC motivations](https://gestaltistrpg.substack.com/p/d66-npc-motivations), [d100 Secret Weaknesses](https://www.paperspencils.com/d100-secret-weaknesses), [Table of 100 Quirks](https://www.spokesman.com/stories/2015/jul/10/table-100-quirks/), Monte Cook Games' [NPC Personalities on the Fly](https://www.montecookgames.com/?p=135829), [Prepping Three-Dimensional NPCs with Fewer Words](https://drolleries.substack.com/p/prepping-three-dimensional-npcs-with), and Gnome Stew's [NPC creator checklist](https://gnomestew.com/the-npc-creator-checklist/).
 
 ## License
 

@@ -64,7 +64,7 @@ class TSLi18n {
     if (typeof APPROACHES !== "undefined") vals(APPROACHES).forEach(a => tr(a, ["label", "gist", "short", "examples", "cost", "who"]));
     if (typeof SOCIAL_TRIADS !== "undefined") vals(SOCIAL_TRIADS).forEach(t => tr(t, ["label", "gist"]));
     if (typeof SOCIAL_ARCHETYPES !== "undefined") for (const a of SOCIAL_ARCHETYPES) {
-      tr(a, ["label", "keyText", "wallText", "press", "audienceWhy", "why", "description", "psych", "craves", "dreads", "hint"]);
+      tr(a, ["label", "keyText", "wallText", "press", "audienceWhy", "why", "description", "psych", "craves", "dreads", "never", "hint"]);
       tr(a.price, ["text"]);
       // The three plain tells on the nature's card — a list, translated line by line.
       if (Array.isArray(a.tells)) {
@@ -79,14 +79,14 @@ class TSLi18n {
     if (typeof TALK_GRADES !== "undefined") vals(TALK_GRADES).forEach(g => tr(g, ["label"]));
     if (typeof JOB_GRADES !== "undefined") vals(JOB_GRADES).forEach(trMap);
     if (typeof SKILL_LABELS !== "undefined") trMap(SKILL_LABELS);
-    if (typeof EMOTIONS !== "undefined") vals(EMOTIONS).forEach(e => { tr(e, ["label", "theme", "edgeText", "flawText", "edgeShort", "flawShort", "opensWhy", "drive", "clear"]); if (e.power) tr(e.power, ["label", "text"]); });
-    if (typeof PROFILE_POINTS !== "undefined") PROFILE_POINTS.forEach(p => tr(p, ["label", "hint", "placeholder"]));
+    if (typeof EMOTIONS !== "undefined") vals(EMOTIONS).forEach(e => { tr(e, ["label", "edgeText", "flawText", "edgeShort", "flawShort", "opensWhy", "clear"]); if (e.power) tr(e.power, ["label", "text"]); });
+    if (typeof PROFILE_POINTS !== "undefined") PROFILE_POINTS.forEach(p => tr(p, ["label", "what", "hint", "placeholder"]));
     if (typeof BOND_TYPES !== "undefined") BOND_TYPES.forEach(b => { tr(b, ["label", "hint"]); tr(b.aura, ["label"]); });
     if (typeof BOND_ABILITIES !== "undefined") vals(BOND_ABILITIES).forEach(a => tr(a, ["label", "text"]));
     if (typeof BOND_SIGNATURES !== "undefined") vals(BOND_SIGNATURES).forEach(g => { tr(g, ["label", "text"]); (g.fx?.choose ?? []).forEach(c => tr(c, ["label"])); });
-    if (typeof TRIAD_MOVES !== "undefined") vals(TRIAD_MOVES).forEach(m => tr(m, ["name", "text"]));
+    if (typeof TRIAD_MOVES !== "undefined") vals(TRIAD_MOVES).forEach(m => tr(m, ["name", "text", "gm"]));
     if (typeof NPC_ABILITIES !== "undefined") for (const list of vals(NPC_ABILITIES)) for (const ab of list) {
-      tr(ab, ["name", "text"]);
+      tr(ab, ["name", "text", "gm"]);
       (ab.outcomes ?? []).forEach(o => tr(o, ["label", "result"]));
     }
   }

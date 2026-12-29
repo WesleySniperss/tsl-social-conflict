@@ -89,7 +89,7 @@ function tslSystemStatus() {
  */
 const TSL_STATUS_MARK = "tsl-social";
 /** Bumped when what an emotion puts on a sheet or says changes: older effects are written anew on the GM's load. */
-const EMOTION_FX_VERSION = 7;
+const EMOTION_FX_VERSION = 8;
 /** The system's own status with this id (CONFIG.statusEffects), or null. */
 function tslCondition(sid) {
   const list = globalThis.CONFIG?.statusEffects;
@@ -112,62 +112,54 @@ const TSL_ICONS = "modules/tsl-social-conflict/icons/glyphs";
  *     no fx — the table plays it).
  *   `opens` — the approach that plays on it in someone else: advantage, for
  *     anyone; `opensWhy` — why that one (`opensText` says both).
- *   `comfort` — a friend's comfort IS its drive done (Shame, Grief): Inspiration.
- *   `drive` — what it pushes you to, as a compulsion does; `clear` — when it's
- *     done (the GM says so: it goes, with Inspiration).
+ *   `clear` — what lets it go, said to whoever carries it: like a compulsion,
+ *     it stays until that's done (the GM says so — Inspiration), or a long rest.
  */
 const EMOTIONS = {
   angry: {
     id: "angry", label: "Angry", img: `${TSL_ICONS}/emo-angry.svg`, color: "#e8553d",
-    theme: "strength without sight",
     edge: ["skill:itm"],               edgeText: "Intimidation with advantage",
     flaw: ["skill:ins", "skill:prc"],  flawText: "Insight and Perception with disadvantage — you see only the one who angered you",
     edgeShort: "Intimidation", flawShort: "Insight, Perception",
     power: { label: "Fury", text: "one attack with advantage", fx: "attack" },
     opens: "pressure", opensWhy: "they bite at the bait",
-    drive: "Outburst", clear: "Smash or break something — or insult the one who angered you.",
+    clear: "Smash or break something — or insult the one who angered you.",
   },
   frightened: {
     id: "frightened", label: "Frightened", img: `${TSL_ICONS}/emo-frightened.svg`, color: "#9fb4c8",
     condition: "frightened",
-    theme: "eyes without nerve",
     edge: ["skill:prc"],               edgeText: "Perception with advantage, and Disengage as a bonus action",
     flaw: ["save:wis"],                flawText: "Wisdom saves with disadvantage while what frightened you is in sight",
     flawSight: true,
     edgeShort: "Perception, Disengage", flawShort: "Wisdom saves",
     opens: "pressure", opensWhy: "threats land",
-    drive: "Escape", clear: "Get away from what frightened you, somewhere safe — or give in to it.",
+    clear: "Get away from what frightened you, somewhere safe — or give in to it.",
   },
   guilty: {
     id: "guilty", label: "Guilty", img: `${TSL_ICONS}/emo-guilty.svg`, color: "#c9a25b",
-    theme: "sincerity without lies",
     edge: ["skill:ins"],               edgeText: "Insight with advantage — you hear others' pain",
     flaw: ["skill:dec"],               flawText: "Deception with disadvantage — the lie sticks in your throat",
     edgeShort: "Insight", flawShort: "Deception",
     power: { label: "Take the blow", text: "as a reaction, take a hit meant for an ally within 5 ft" },
     opens: "heart", opensWhy: "they want to make amends",
-    drive: "Atonement", clear: "Do something real for the one you wronged: confess, repay, protect them.",
+    clear: "Do something real for the one you wronged: confess, repay, protect them.",
   },
   insecure: {
     id: "insecure", label: "Ashamed", img: `${TSL_ICONS}/emo-insecure.svg`, color: "#b58fd6",
-    theme: "unseen without footing",
     edge: ["skill:ste"],               edgeText: "Stealth with advantage — you want to vanish, and you do",
     flaw: ["num:attack:-1", "num:save:-1"], flawText: "−1 to attack rolls and saving throws — you doubt your every move",
     edgeShort: "Stealth", flawShort: "attacks −1, saves −1",
     power: { label: "Vanish", text: "Hide as a bonus action" },
     opens: "heart", opensWhy: "they crave approval",
-    comfort: true,
-    drive: "Support", clear: "Someone close stands by you — in word or deed.",
+    clear: "Let someone close support you, in word or deed.",
   },
   hopeless: {
     id: "hopeless", label: "Grieving", img: `${TSL_ICONS}/emo-hopeless.svg`, color: "#7d8a99",
-    theme: "fearlessness without strength",
     edge: ["immune:frightened"],       edgeText: "nothing can frighten you — the worst has happened; immune to the Frightened condition",
     flaw: ["init", "skill:per"],       flawText: "initiative and Persuasion with disadvantage — no strength left, no faith in your words",
     edgeShort: "can't be frightened", flawShort: "initiative, Persuasion",
     opens: "reason", opensWhy: "they'll take any way out",
-    comfort: true,
-    drive: "Mourning", clear: "Let someone comfort you — or honour what you lost.",
+    clear: "Let someone comfort you — or honour what you lost.",
   },
 };
 const EMOTION_ORDER = ["angry", "frightened", "guilty", "insecure", "hopeless"];
@@ -311,7 +303,7 @@ class TSLEmotions {
     const e = EMOTIONS[id];
     const power = e.power ? `<br>${_t("Once per short rest:")} <b>${e.power.label}</b> — ${e.power.text}.` : "";
     const same = tslCondition(e.condition) ? `<br>${_t("This is the system's own condition — its rule counts too.")}` : "";
-    return `<b>${e.theme}</b><br>${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.${power}${same}<br>${_t("For others:")} ${e.opensText}.<br><i>${_t("Drives to:")} <b>${e.drive}</b> — ${e.clear} ${_t("Done, it goes. Or after a long rest, by itself.")}</i>`;
+    return `${_t("Gives:")} ${e.edgeText}.<br>${_t("Takes:")} ${e.flawText}.${power}${same}<br>${_t("For others:")} ${e.opensText}.<br><b>${_t("To let it go:")}</b> ${e.clear} ${_t("Or it passes by itself after a long rest.")}`;
   }
 
   /**
@@ -532,47 +524,37 @@ class TSLEmotions {
   /** "{name} can't be frightened." — for a card, when an emotion doesn't take. */
   static immuneLine(actor) { return _t("{name} can't be frightened.", { name: foundry.utils.escapeHTML(actor?.name ?? "") }); }
 
-  /** An emotion that landed, in full, for a card: what it gives and takes, and where it drives. */
+  /** An emotion that landed, in full, for a card: what it gives and takes, and what lets it go. */
   static landedLine(actor, id) {
     const esc = foundry.utils.escapeHTML, e = EMOTIONS[id];
-    return _t("{img} {name} is <b>{emotion}</b> — {what} It drives to <b>{drive}</b>: {clear} Until that's done, or a long rest.", {
+    return _t("{img} {name} is <b>{emotion}</b>. {what} <b>To let it go:</b> {clear} Or it passes by itself after a long rest.", {
       img: `<img class="tsl-emo-ico" src="${e.img}" alt="">`, name: esc(actor.name), emotion: e.label, what: esc(TSLEmotions.effectLine(id)),
-      drive: esc(e.drive), clear: esc(e.clear) });
+      clear: esc(e.clear) });
   }
 
-  /** What it does, in one line for a card: "{theme}: {edge}; {flaw}." */
+  /** What it does, in one line for a card: "Gives: … Takes: …" */
   static effectLine(id) {
     const e = EMOTIONS[id];
-    return e ? `${e.theme}: ${e.edgeText}; ${e.flawText}.` : "";
-  }
-
-  /** What it drives you to, and when it's done: "Outburst — smash or break something…". */
-  static driveLine(id) {
-    const e = EMOTIONS[id];
-    return e ? `${e.drive} — ${e.clear}` : "";
+    return e ? `${_t("Gives:")} ${e.edgeText}. ${_t("Takes:")} ${e.flawText}.` : "";
   }
 
   /**
-   * Let it go. `how` — "act" (acted out in the scene: the GM's word) or a
-   * friend's actor id (their comfort). Acting it out is the point of carrying
-   * one: a character who does what the emotion pushes them to — lash out, run,
-   * make amends — takes D&D's Inspiration, as the game rewards playing a
-   * flaw. A friend's comfort lets it go with no reward — unless comfort is
-   * what it drove to (Shame, Grief): then it IS done. Posts one line.
+   * It's done — acted out in the scene, on the GM's word. Acting it out is
+   * the point of carrying one: a character who does what the emotion asks of
+   * them — lash out, run, make amends, lean on a friend — takes D&D's
+   * Inspiration, as the game rewards playing a flaw. Posts one line.
    * `{ inspired }` says whether it gave one. The GM's client.
    */
-  static async clear(actor, id, how = "act") {
+  static async clear(actor, id) {
     if (!(await TSLEmotions._drop(actor, [id]))) return false;
     const esc = foundry.utils.escapeHTML;
-    const friend = how !== "act" ? game.actors.get(how) : null;
-    const done = !friend || EMOTIONS[id].comfort;
-    const inspired = done && SocialArchetypeManager.isPC(actor) && typeof TSLAbilities !== "undefined"
+    const inspired = SocialArchetypeManager.isPC(actor) && typeof TSLAbilities !== "undefined"
       ? await TSLAbilities.inspire(actor) : "";
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="tsl-x-card tsl-x--success tsl-x-card--slim">
         <div class="tsl-x-head"><img class="tsl-emo-ico" src="${EMOTIONS[id].img}" alt=""><span class="tsl-x-title">${_t("{who} lets go of {emotion}", { who: esc(actor.name), emotion: esc(EMOTIONS[id].label) })}</span></div>
-        <div class="tsl-x-who">${friend ? _t("{friend} comforts them.", { friend: esc(friend.name) }) : esc(EMOTIONS[id].clear)}${inspired ? ` <b>${inspired}</b>` : ""}</div>
+        <div class="tsl-x-who">${_t("It's done.")}${inspired ? ` <b>${inspired}</b>` : ""}</div>
       </div>`,
     });
     return { inspired: !!inspired };
@@ -596,8 +578,8 @@ class TSLEmotions {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="tsl-x-card tsl-x-card--slim">
-        <div class="tsl-x-head"><i class="fas fa-bed"></i><span class="tsl-x-title">${_t("{who}: {emotion} calms down after the rest", { who: esc(actor.name), emotion: esc(feels.map(e => EMOTIONS[e.id].label).join(", ")) })}</span></div>
-        <div class="tsl-x-who">${_t("Not acted out — so no Inspiration.")}</div>
+        <div class="tsl-x-head"><i class="fas fa-bed"></i><span class="tsl-x-title">${_t("{who}: {emotion} passes after the rest", { who: esc(actor.name), emotion: esc(feels.map(e => EMOTIONS[e.id].label).join(", ")) })}</span></div>
+        <div class="tsl-x-who">${_t("Not done — so no Inspiration.")}</div>
       </div>`,
     });
     return feels.length;
@@ -659,13 +641,13 @@ class TSLEmotions {
   static _letGoCardHTML(actor, id, done) {
     const esc = foundry.utils.escapeHTML;
     const e = EMOTIONS[id];
-    const tail = done === "yes" ? `<div class="tsl-tell-done"><i class="fas fa-check"></i> ${_t("The GM agrees: acted out.")}</div>`
+    const tail = done === "yes" ? `<div class="tsl-tell-done"><i class="fas fa-check"></i> ${_t("The GM agrees: it's done.")}</div>`
       : done === "no" ? `<div class="tsl-tell-done">${_t("The GM says: not yet.")}</div>`
-      : `<div class="tsl-letgo-btns"><button type="button" class="tsl-tell-btn" data-tsl-letgo="yes"><i class="fas fa-check"></i> ${_t("Acted out — Inspiration")}</button>
+      : `<div class="tsl-letgo-btns"><button type="button" class="tsl-tell-btn" data-tsl-letgo="yes"><i class="fas fa-check"></i> ${_t("Done — Inspiration")}</button>
          <button type="button" class="tsl-tell-btn" data-tsl-letgo="no">${_t("Not yet")}</button></div>`;
     return `<div class="tsl-x-card tsl-x-card--slim">
-      <div class="tsl-x-head"><img class="tsl-emo-ico" src="${e.img}" alt=""><span class="tsl-x-title">${_t("{who} acts out {emotion}", { who: esc(actor.name), emotion: esc(e.label) })}</span></div>
-      <div class="tsl-x-who"><b>${esc(e.drive)}</b> — ${esc(e.clear)} ${_t("Did they? The GM says.")}</div>
+      <div class="tsl-x-head"><img class="tsl-emo-ico" src="${e.img}" alt=""><span class="tsl-x-title">${_t("{who}: {emotion} — is it over?", { who: esc(actor.name), emotion: esc(e.label) })}</span></div>
+      <div class="tsl-x-who"><b>${_t("To let it go:")}</b> ${esc(e.clear)} ${_t("Is it done? The GM says.")}</div>
       ${tail}
     </div>`;
   }
@@ -682,7 +664,7 @@ class TSLEmotions {
         ev.preventDefault();
         root.querySelectorAll("[data-tsl-letgo]").forEach(b => { b.disabled = true; });
         const yes = btn.dataset.tslLetgo === "yes";
-        if (yes) await TSLEmotions.clear(actor, f.emotion, "act");
+        if (yes) await TSLEmotions.clear(actor, f.emotion);
         await message.update({ content: TSLEmotions._letGoCardHTML(actor, f.emotion, yes ? "yes" : "no"), [`flags.${EMOTION_SCOPE}.letGo.done`]: yes ? "yes" : "no" });
       });
     });
@@ -692,7 +674,8 @@ class TSLEmotions {
    * The talk itself landed: the GM marks what it left on someone — an NPC, or
    * a character their words hit. No roll. Marking what they already feel takes
    * it back (a correction). One chat line when it lands, so
-   * the table sees what it gives, takes and opens. `by`: whose words left it
+   * the table sees what it gives and takes — and what a character has to do
+   * about it, or what talking to an NPC now gains. `by`: whose words left it
    * (a player marking their own character: that character — theirs to undo).
    * Returns "added" | "removed" | null.
    */
@@ -711,8 +694,8 @@ class TSLEmotions {
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="tsl-x-card tsl-x--success tsl-x-card--slim">
         <div class="tsl-x-head"><i class="fas fa-comments"></i><span class="tsl-x-title">${title ? esc(title) : _t("The words landed")}</span></div>
-        <div class="tsl-x-who">${_t("{img} {who} is <b>{emotion}</b> — {what}", { img: `<img class="tsl-emo-ico" src="${e.img}" alt="">`,
-          who: esc(actor.name), emotion: esc(e.label), what: esc(TSLEmotions.effectLine(id)) })}${SocialArchetypeManager.isPC(actor) ? "" : ` ${esc(e.opensText)}.`}</div>
+        <div class="tsl-x-who">${SocialArchetypeManager.isPC(actor) ? TSLEmotions.landedLine(actor, id)
+          : `${_t("{img} {who} is <b>{emotion}</b>. {what}", { img: `<img class="tsl-emo-ico" src="${e.img}" alt="">`, who: esc(actor.name), emotion: esc(e.label), what: esc(TSLEmotions.effectLine(id)) })} ${esc(e.opensText)}.`}</div>
       </div>`,
     });
     return "added";

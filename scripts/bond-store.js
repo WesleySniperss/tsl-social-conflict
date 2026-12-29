@@ -92,6 +92,48 @@ class TSLBondStore {
     }
   }
 
+  /** A depth in dots: 2 → "●●", 0 → "○". */
+  static dots(n) { return "●".repeat(Math.max(0, Math.min(3, Math.abs(Number(n) || 0)))) || "○"; }
+
+  /**
+   * The dots set by hand (a click in the bond's row) — and the GM hears of it
+   * in the chat (the user, 2026-12-28: «Коли хтось інвестує крапки в бонд, шли
+   * мені це в чаті»). An invested String has its own card, for the table.
+   */
+  static async setByHand(actorId, bondId, strength) {
+    const bond = TSLBondStore.getList(actorId).find(b => b.id === bondId);
+    if (!bond) return;
+    const from = Math.min(3, Math.abs(bond.attitude ?? 0));
+    await TSLBondStore.update(actorId, bondId, { attitude: strength });
+    if (from !== strength) await TSLBondStore._tellGM(actorId, bond, _t("{type}: {from} → {to}", { type: TSLBondStore._typeName(bond), from: TSLBondStore.dots(from), to: TSLBondStore.dots(strength) }));
+  }
+
+  /** A bond ended by hand, on both sides — the GM hears of that, too. */
+  static async endByHand(actorId, bondId) {
+    const bond = TSLBondStore.getList(actorId).find(b => b.id === bondId);
+    if (!bond) return;
+    await TSLBondStore.remove(actorId, bondId);
+    await TSLBondStore._tellGM(actorId, bond, _t("{type} {dots}: the bond is over.", { type: TSLBondStore._typeName(bond), dots: TSLBondStore.dots(bond.attitude) }));
+  }
+
+  static _typeName(bond) { return foundry.utils.escapeHTML(SocialArchetypeManager.getBondType(bond.type).label); }
+
+  /** One slim line only the GM sees: whose bond, what changed, by whose hand. */
+  static async _tellGM(actorId, bond, what) {
+    const a = game.actors.get(actorId), b = game.actors.get(bond.targetActorId);
+    const gms = (game.users?.filter?.(u => u.isGM) ?? []).map(u => u.id);
+    if (!a || !b || !gms.length) return;
+    const esc = foundry.utils.escapeHTML;
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: a }), whisper: gms,
+      content: `<div class="tsl-x-card tsl-x-card--slim">
+        <div class="tsl-x-head"><i class="fas fa-link"></i><span class="tsl-x-title">${esc(a.name)} — ${esc(b.name)}</span></div>
+        <div class="tsl-x-outcome">${what}</div>
+        <ul class="tsl-x-after"><li class="tsl-x-after-item">${_t("Changed by hand: {user}", { user: esc(game.user.name ?? "") })}</li></ul>
+      </div>`,
+    });
+  }
+
   static async remove(actorId, bondId, _mirrored = false) {
     const entry = TSLBondStore.getList(actorId).find(b => b.id === bondId);
     await TSLBondStore._saveList(actorId, TSLBondStore.getList(actorId).filter(b => b.id !== bondId));

@@ -33,11 +33,14 @@ const ABILITY_SCOPE = "tsl-social-conflict";
  */
 const TRIAD_MOVES = {
   power:     { id: "strike-back", triad: "power", on: "any", name: "Strike back",
-    text: "After the dice, they spend the String: −5 to the roll. Your own +5, turned against you." },
+    text: "After the dice, they spend the String: −5 to your roll.",
+    gm: "Spend the String after a character's roll: −5 to it." },
   attention: { id: "feel-it", triad: "attention", on: "hit", name: "You'll feel it",
-    text: "You get what you asked for — and carry their emotion for it (the Martyr and the Caretaker: Guilty; the Idol: Ashamed)." },
+    text: "You get what you asked for, and an emotion with it (the Martyr and the Caretaker: Guilty; the Idol: Ashamed).",
+    gm: "Spend the String after a character's success: they get what they asked for, and this emotion with it — {emotion}." },
   order:     { id: "my-terms", triad: "order", on: "hit", name: "On my terms",
-    text: "You get it — and pay their price, whatever the grade, even after a Demand or Blackmail." },
+    text: "You get what you asked for, but you pay their price for it — even after a Demand or a Blackmail.",
+    gm: "Spend the String after a character's success: they pay the price of a “yes”, even after a Demand or a Blackmail." },
 };
 
 /**
@@ -53,17 +56,21 @@ const TRIAD_MOVES = {
  *   { pick: "friend" | "npc" | "lie", shift?, emotion?, transfer? } — the GM
  *   picks who it lands on.
  * `result` — the line on the card: {pc}, {npc}, {who} (whoever was picked).
+ * `text` is what the player reads on the card; `gm` — what the GM does with it,
+ * and how it can end: on the GM's own screens (the Talk tab, the prompts).
  */
 const NPC_ABILITIES = {
   tyrant: [
     { id: "order", when: "talk", name: "An order before witnesses",
       text: "They give you an order in front of everyone.",
+      gm: "Order the character to do something, in front of everyone. They obey — Inspiration; they refuse — Frightened.",
       outcomes: [
         { id: "yes", by: "pc", label: "Obey", result: "{pc} obeys — and takes Inspiration.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Frightened — and the rest of this talk is before witnesses.", fx: [{ emotion: "frightened" }] },
       ] },
     { id: "example", when: "beyond", name: "An example made",
       text: "By the next session, come and ask it as a favour — on your knee, before their people. If you don't, someone close to you pays for your insolence.",
+      gm: "Give the character until the next session to come and ask for mercy on their knee. If they don't, somebody close to them pays for it: Frightened, and that bond cools.",
       outcomes: [
         { id: "knelt", by: "gm", label: "Came and knelt", result: "{pc} came and knelt before their people.", fx: [] },
         { id: "no", by: "gm", label: "Didn't come", result: "{who} pays for {pc}'s insolence: Frightened, and their bond with {pc} cools.", fx: [{ pick: "friend", shift: "cool", emotion: "frightened" }] },
@@ -72,12 +79,14 @@ const NPC_ABILITIES = {
   machiavellian: [
     { id: "hook", when: "talk", name: "A hook",
       text: "A small favour, nothing much — carry a message, keep quiet, look the other way.",
+      gm: "Ask the character for a small favour: carry a note, keep quiet, look the other way. They do it — Inspiration, but the String stays; they refuse — Ashamed.",
       outcomes: [
         { id: "yes", by: "pc", label: "Do it", result: "{pc} does it — and takes Inspiration. The String stays with them: now there's more to hold over {pc}.", fx: ["inspire", "keep"] },
         { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Ashamed — what do they know?", fx: [{ emotion: "insecure" }] },
       ] },
     { id: "secret", when: "beyond", name: "I know all about you",
       text: "Your secret reaches whoever it hurts most: a lie you told comes out, or something you hide.",
+      gm: "Give away the character's secret — a lie, or something they hide — to whoever it will hurt most.",
       outcomes: [
         { id: "lie", by: "gm", label: "A lie comes out", result: "{pc}'s lie comes out.", fx: [{ pick: "lie" }] },
         { id: "other", by: "gm", label: "Something else", result: "Something {pc} hid comes out — the GM says what, and to whom.", fx: [] },
@@ -85,14 +94,16 @@ const NPC_ABILITIES = {
   ],
   duelist: [
     { id: "challenge", when: "talk", name: "A challenge",
-      text: "A public challenge — blades, a game, words. Accept it, or admit you're the lesser. If you accept, the GM calls the roll.",
+      text: "A challenge in front of everyone — with blades, in a game or in words. Accept it, or admit that they're better. If you accept, the GM calls for a roll.",
+      gm: "Challenge the character in front of everyone: to a fight, a game, an argument. They decline — Ashamed. They accept — a roll: a win gives them a String on you; a loss — Ashamed, and the String stays.",
       outcomes: [
         { id: "decline", by: "pc", label: "Decline", result: "{pc} declines: Ashamed — everyone saw.", fx: [{ emotion: "insecure" }] },
-        { id: "won", by: "gm", label: "Accepted — and won", result: "{pc} accepts and wins: their String burns, and {pc} takes one on them.", fx: ["flip"] },
+        { id: "won", by: "gm", label: "Accepted — and won", result: "{pc} accepts and wins: their String is gone, and {pc} takes one on them.", fx: ["flip"] },
         { id: "lost", by: "gm", label: "Accepted — and lost", result: "{pc} accepts and loses: Ashamed — and the String stays with them.", fx: [{ emotion: "insecure" }, "keep"] },
       ] },
     { id: "cut-off", when: "beyond", name: "Cut you off",
       text: "They go after the same thing you do: whatever you go for next — a person, a post, a prize — they get there first, and your first roll for it is at disadvantage.",
+      gm: "Whatever the character goes after next — a person, a post, a prize — you're there first: their first roll for it is at disadvantage.",
       outcomes: [
         { id: "ok", by: "pc", label: "So be it", result: "{npc} is on {pc}'s road: the first roll for what {pc} goes after next is at disadvantage.", fx: [] },
       ] },
@@ -100,12 +111,14 @@ const NPC_ABILITIES = {
   martyr: [
     { id: "after-all", when: "talk", name: "After everything I've done for you…",
       text: "They remind you what they've given up for you — and ask one thing.",
+      gm: "Remind the character of all you've done for them, and ask for one thing. They do it — Inspiration; they refuse — Guilty.",
       outcomes: [
         { id: "yes", by: "pc", label: "Do it", result: "{pc} does it — and takes Inspiration.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Guilty — until {pc} makes it up to them, or a long rest.", fx: [{ emotion: "guilty" }] },
       ] },
     { id: "need-you", when: "beyond", name: "I can't do without you",
       text: "At the worst moment — before something that matters to you — they're in trouble and call for you.",
+      gm: "Call the character for help at the worst moment, just before something that matters to them. They come — and miss it; they don't — Guilty, and one of your people becomes a Rival.",
       outcomes: [
         { id: "come", by: "pc", label: "Come", result: "{pc} comes — and misses what was to happen (the GM says what it costs).", fx: [] },
         { id: "stay", by: "pc", label: "Don't come", result: "{pc} doesn't come: Guilty — and {who}, one of theirs, becomes a Rival.", fx: [{ emotion: "guilty" }, { pick: "npc", begin: "rival" }] },
@@ -113,26 +126,30 @@ const NPC_ABILITIES = {
   ],
   exalted: [
     { id: "room", when: "talk", name: "The room is mine",
-      text: "They take the room and expect you to play along — their story, their credit, in front of everyone.",
+      text: "They draw everyone's attention, and expect you to play along: their version, their credit.",
+      gm: "Tell your own version in front of everyone, and wait for the character to play along. They do — Inspiration; they refuse — Ashamed.",
       outcomes: [
         { id: "yes", by: "pc", label: "Play along", result: "{pc} plays along — and takes Inspiration.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Refuse", result: "{pc} won't: Ashamed — they make a fool of {pc} in front of everyone.", fx: [{ emotion: "insecure" }] },
       ] },
     { id: "crowd", when: "beyond", name: "The crowd turns",
-      text: "Their version gets around first: you walk into their circle Ashamed.",
+      text: "Everyone has heard their version first: you're Ashamed.",
+      gm: "Spread your own version of what happened before the character can tell theirs: they're Ashamed.",
       outcomes: [
-        { id: "ok", by: "pc", label: "So be it", result: "{pc} is Ashamed — the room has heard their version.", fx: [{ emotion: "insecure" }] },
+        { id: "ok", by: "pc", label: "So be it", result: "{pc} is Ashamed: everyone has heard their version first.", fx: [{ emotion: "insecure" }] },
       ] },
   ],
   caretaker: [
     { id: "lost-without", when: "roll", name: "You'd be lost without me",
       text: "When a roll of yours fails — any roll, in a fight too — they're there: you roll it again. And the String comes back to them: you owe them again.",
+      gm: "When any roll of the character's fails, in a fight too, offer your help. They accept — they roll again, and the String stays; they refuse — Guilty.",
       outcomes: [
         { id: "yes", by: "pc", label: "Accept their help", result: "{pc} accepts: roll it again. The String stays with them.", fx: ["keep"] },
         { id: "no", by: "pc", label: "Refuse it", result: "{pc} refuses their help: Guilty.", fx: [{ emotion: "guilty" }] },
       ] },
     { id: "jealous", when: "beyond", name: "Jealous care",
       text: "They come between you and whoever has been helping you.",
+      gm: "Come between the character and a friend of theirs: that bond cools, and the character is Guilty.",
       outcomes: [
         { id: "ok", by: "gm", label: "Between them and…", result: "They come between {pc} and {who}: that bond cools, and {pc} is Guilty.", fx: [{ pick: "friend", shift: "cool" }, { emotion: "guilty" }] },
       ] },
@@ -140,12 +157,14 @@ const NPC_ABILITIES = {
   dogmatic: [
     { id: "sin", when: "talk", name: "Your sin",
       text: "They quote the law and name your sin — and demand penance: a deed the rule asks for.",
+      gm: "Quote the law, name the character's sin and demand a penance. They do it — Inspiration; they refuse — Angry.",
       outcomes: [
         { id: "yes", by: "pc", label: "Do penance", result: "{pc} does penance — and takes Inspiration.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Refuse", result: "{pc} refuses: Angry.", fx: [{ emotion: "angry" }] },
       ] },
     { id: "law", when: "beyond", name: "The law demands",
       text: "In the name of their temple, order or law, they make a demand of you. Not done by the next session — they're your Enemy, and their circle with them.",
+      gm: "Demand something of the character in the name of the law, by the next session. If it isn't done, you're Enemies.",
       outcomes: [
         { id: "done", by: "gm", label: "Done", result: "{pc} did what the law asked.", fx: [] },
         { id: "not", by: "gm", label: "Not done", result: "{pc} didn't: they're Enemies now — and their circle with them.", fx: [{ begin: "enemy" }] },
@@ -153,26 +172,30 @@ const NPC_ABILITIES = {
   ],
   hermit: [
     { id: "question", when: "talk", name: "One question",
-      text: "Silence — then one precise question, straight into what hurts. Answer it the way your character would have to.",
+      text: "They say nothing — and then ask one question, about what hurts most. Answer it as your character would.",
+      gm: "Say nothing, and then ask the character one question, about what hurts most. A true answer — Inspiration; an evasion — Grieving.",
       outcomes: [
         { id: "yes", by: "pc", label: "Answer truly", result: "{pc} answers truly — and takes Inspiration.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Evade", result: "{pc} evades: Grieving — the old loss stays unspoken.", fx: [{ emotion: "hopeless" }] },
       ] },
     { id: "silence", when: "beyond", name: "Silence",
-      text: "They shut you out. Until you bring them a truth about yourself, every ask of yours is as hard as one against their interests.",
+      text: "They shut you out: every ask of yours is harder (+4) until you tell them a truth about yourself.",
+      gm: "Shut the character out: every ask of theirs is harder (+4) until they bring you a truth about themselves.",
       outcomes: [
-        { id: "ok", by: "pc", label: "So be it", result: "They shut {pc} out: every ask counts as one against their interests until {pc} brings them a truth.", fx: ["silence"] },
+        { id: "ok", by: "pc", label: "So be it", result: "They shut {pc} out: every ask is harder (+4) until {pc} tells them a truth about themselves.", fx: ["silence"] },
       ] },
   ],
   broker: [
     { id: "old-debt", when: "talk", name: "An old debt",
-      text: "They put an old debt on the table: pay it now — with something of real value.",
+      text: "They remind you of an old debt: pay it now, with something truly valuable.",
+      gm: "Remind the character of an old debt, and ask them to pay it now. They pay — Inspiration; they don't — Grieving, and the String stays.",
       outcomes: [
         { id: "yes", by: "pc", label: "Pay", result: "{pc} pays — and takes Inspiration. The debt is settled.", fx: ["inspire"] },
         { id: "no", by: "pc", label: "Don't pay", result: "{pc} doesn't pay: Grieving — something is lost, and the debt stands: the String stays with them.", fx: [{ emotion: "hopeless" }, "keep"] },
       ] },
     { id: "sold", when: "beyond", name: "A debt for sale",
       text: "They sell your debt: their String on you goes to someone else, who uses it their own way.",
+      gm: "Sell the character's debt: the String on them goes to another NPC.",
       outcomes: [
         { id: "ok", by: "gm", label: "Sell it to…", result: "{npc} sells their String on {pc} to {who}.", fx: [{ pick: "npc", transfer: true }] },
       ] },
@@ -200,6 +223,12 @@ class TSLAbilities {
     return TSLAbilities.of(npc).nature.find(a => a.id === id) ?? null;
   }
 
+  /** A move, told to the GM: what to do, and how it can end. {emotion} — the one their nature leaves. */
+  static gmText(npc, move) {
+    const hurts = EMOTIONS[SocialArchetypeManager.getArchetype(npc)?.hurts]?.label ?? "";
+    return TSLAbilities.fill(move.gm ?? move.text, { emotion: hurts });
+  }
+
   /** Fill {placeholders} in a data text (already in the user's language). */
   static fill(s, data) {
     return String(s ?? "").replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(data, k) ? String(data[k]) : m));
@@ -223,11 +252,11 @@ class TSLAbilities {
     const ab = TSLAbilities.find(npc, abilityId);
     if (!ab) return null;
     if (!TSLStringStore.countOn(npc.id, pc.id)) {
-      ui.notifications?.warn?.(_t("{npc} holds no String on {pc}.", { npc: npc.name, pc: pc.name }));
+      ui.notifications?.warn?.(_t("{npc} has no String on {pc}.", { npc: npc.name, pc: pc.name }));
       return null;
     }
     if (TSLAbilities.pending(npc.id, pc.id)) {
-      ui.notifications?.warn?.(_t("{npc} already pulled that String — the card waits for its answer.", { npc: npc.name }));
+      ui.notifications?.warn?.(_t("{npc} is already using that String: the card in the chat is waiting for an answer.", { npc: npc.name }));
       return null;
     }
     return ChatMessage.create({
@@ -237,14 +266,22 @@ class TSLAbilities {
     });
   }
 
+  /** What an answer brings, for its button: nobody should have to click to find out. */
+  static brings(o) {
+    return (o.fx ?? []).flatMap(fx => fx === "inspire" ? _t("Inspiration") : fx === "keep" ? _t("the String stays") : fx === "flip" ? _t("String on them")
+      : fx === "silence" ? _t("asks are harder (+4)")
+      : [fx.emotion ? (fx.pick ? _t("{emotion} — on someone close", { emotion: EMOTIONS[fx.emotion]?.label ?? "" }) : EMOTIONS[fx.emotion]?.label) : null,
+        fx.shift === "cool" ? _t("a bond cools") : null, fx.begin ? BOND_TYPES.find(t => t.id === fx.begin)?.label : null].filter(Boolean));
+  }
+
   static _card(npc, pc, ab, result = null) {
     const esc = foundry.utils.escapeHTML;
     const quits = TSLStringStore.countOn(pc.id, npc.id) > 0;
-    const btns = result ? "" : `<div class="tsl-ab-btns">${ab.outcomes.map(o => `<button type="button" class="tsl-ab-btn" data-tsl-ab-choice="${o.id}" data-by="${o.by}">${esc(o.label)}</button>`).join("")}
-      ${quits ? `<button type="button" class="tsl-ab-btn tsl-ab-btn--quits" data-tsl-ab-choice="quits" data-by="pc" data-tooltip="${esc(_t("Answer with your own String on them: both burn, and nothing happens."))}"><i class="fas fa-masks-theater"></i> ${_t("Quits")}</button>` : ""}</div>
+    const btns = result ? "" : `<div class="tsl-ab-btns">${ab.outcomes.map(o => `<button type="button" class="tsl-ab-btn" data-tsl-ab-choice="${o.id}" data-by="${o.by}"><span>${esc(o.label)}</span>${TSLAbilities.brings(o).length ? `<small>${esc(TSLAbilities.brings(o).join(" · "))}</small>` : ""}</button>`).join("")}
+      ${quits ? `<button type="button" class="tsl-ab-btn tsl-ab-btn--quits" data-tsl-ab-choice="quits" data-by="pc" data-tooltip="${esc(_t("Answer with your own String on them: both are gone, and nothing happens."))}"><span><i class="fas fa-masks-theater"></i> ${_t("Quits")}</span><small>${esc(_t("both Strings are gone"))}</small></button>` : ""}</div>
       <div class="tsl-ab-wait">${_t("Waiting for {pc}'s answer.", { pc: esc(pc.name) })}</div>`;
     return `<div class="tsl-x-card tsl-ab-card">
-      <div class="tsl-x-head"><i class="fas fa-masks-theater"></i><span class="tsl-x-title">${_t("{npc} pulls a String on {pc}", { npc: esc(npc.name), pc: esc(pc.name) })}</span></div>
+      <div class="tsl-x-head"><i class="fas fa-masks-theater"></i><span class="tsl-x-title">${_t("{npc} uses their String on {pc}", { npc: esc(npc.name), pc: esc(pc.name) })}</span></div>
       <div class="tsl-ab-name">«${esc(ab.name)}» <small>${esc(_t(ABILITY_WHEN[ab.when] ?? ""))}</small></div>
       <div class="tsl-ab-text">${esc(ab.text)}</div>
       ${btns}
@@ -275,12 +312,12 @@ class TSLAbilities {
       if (!byGM && !pc.testUserPermission?.(sender, "OWNER")) return;
       if (!(await TSLStringStore.spend(pc.id, npc.id))) return;
       await TSLStringStore.spend(npc.id, pc.id);
-      lines.push({ html: _t("{pc} answers with their own String on {npc}: Quits — both burn, and nothing happens.", data), tone: "good" });
+      lines.push({ html: _t("{pc} answers with their own String on {npc}. Quits: both are gone, and nothing happens.", data), tone: "good" });
     } else {
       const o = ab.outcomes.find(x => x.id === choice);
       if (!o || (o.by === "gm" && !byGM) || (!byGM && !pc.testUserPermission?.(sender, "OWNER"))) return;
       if (!TSLStringStore.countOn(npc.id, pc.id)) {
-        lines.push({ html: _t("{npc} no longer holds a String on {pc} — nothing happens.", data), tone: "" });
+        lines.push({ html: _t("{npc} has no String on {pc} any more — nothing happens.", data), tone: "" });
       } else {
         let keep = false, flip = false, picked = null;
         const after = [];
@@ -364,11 +401,11 @@ class TSLAbilities {
     const esc = foundry.utils.escapeHTML;
     return new Promise(resolve => {
       new Dialog({
-        title: _t("{npc} holds a String on {pc}", { npc: npc.name, pc: src.name }),
+        title: _t("{npc} has a String on {pc}", { npc: npc.name, pc: src.name }),
         content: `<div class="tsl-dlg">
           <p>${_t("{pc} rolled {total} against DC {dc}: {grade}.", { pc: esc(src.name), total: p.total, dc: p.dc, grade: esc(TSLTalk.gradeLabel(p.technique, p.grade)) })}</p>
-          <p><b>«${esc(move.name)}»</b> — ${esc(move.text)}</p>
-          <p class="notes">${_t("Spend their String on it? Then this roll moves no Strings.")}</p></div>`,
+          <p><b>«${esc(move.name)}»</b> — ${esc(TSLAbilities.gmText(npc, move))}</p>
+          <p class="notes">${_t("Spend their String on it? Then nobody gets a new one for this roll.")}</p></div>`,
         buttons: {
           use:  { icon: '<i class="fas fa-masks-theater"></i>', label: _t("Spend it"), callback: () => resolve(true) },
           keep: { label: _t("Not now"), callback: () => resolve(false) },
@@ -395,10 +432,10 @@ class TSLAbilities {
       for (const ab of moves) buttons[ab.id] = { label: esc(ab.name), callback: () => resolve(ab.id) };
       buttons.later = { label: _t("Not now"), callback: () => resolve(null) };
       new Dialog({
-        title: _t("{npc} holds a String on {pc}", { npc: npc.name, pc: pc.name }),
+        title: _t("{npc} has a String on {pc}", { npc: npc.name, pc: pc.name }),
         content: `<div class="tsl-dlg">
-          <p>${_t("{npc} would take a String on {pc} — but already holds one, and there's never two. Use it now?", { npc: esc(npc.name), pc: esc(pc.name) })}</p>
-          ${moves.map(ab => `<p><b>«${esc(ab.name)}»</b> <small>${esc(_t(ABILITY_WHEN[ab.when] ?? ""))}</small><br>${esc(ab.text)}</p>`).join("")}
+          <p>${_t("{npc} would take a String on {pc}, but already has one, and there are never two. Use it now?", { npc: esc(npc.name), pc: esc(pc.name) })}</p>
+          ${moves.map(ab => `<p><b>«${esc(ab.name)}»</b> <small>${esc(_t(ABILITY_WHEN[ab.when] ?? ""))}</small><br>${esc(TSLAbilities.gmText(npc, ab))}</p>`).join("")}
           <p class="notes">${_t("The answer is given on a chat card.")}</p></div>`,
         buttons,
         default: "later",

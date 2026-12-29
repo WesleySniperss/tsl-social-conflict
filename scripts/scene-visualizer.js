@@ -418,7 +418,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
       ? `<button type="button" class="tsl-viz-mode tsl-viz-public ${pub ? "on" : ""}" data-public data-tooltip="${esc(pub
           ? _t("The whole scene is before witnesses — a court, a feast, a crowd: every ask and gambit here starts before witnesses. Click to make it private.")
           : _t("The scene is private. Click to put every ask and gambit here before witnesses — a court, a feast, a crowd."))}"><i class="fas ${pub ? "fa-users" : "fa-user-lock"}"></i> ${pub ? _t("Before witnesses") : _t("In private")}</button>`
-      : pub ? `<span class="tsl-viz-public on" data-tooltip="${esc(_t("This scene is before witnesses — a court, a feast, a crowd."))}"><i class="fas fa-users"></i> ${_t("Before witnesses")}</span>` : "";
+      : pub ? `<span class="tsl-viz-public on" data-tooltip="${esc(_t("The GM set this for the whole scene: a court, a feast, a crowd."))}"><i class="fas fa-users"></i> ${_t("Before witnesses")}</span>` : "";
     const noteBtn = this._canNotes() ? `<button type="button" class="tsl-viz-mode" data-add-note data-tooltip="${esc(_t("Pin a caption to the board — a place, a faction, a rumour. Everyone sees it; drag it where it belongs."))}"><i class="fas fa-note-sticky"></i> ${_t("Caption")}</button>` : "";
     const resetBtn = isGM
       ? `<button type="button" class="tsl-viz-zoom-btn" data-reset-layout data-tooltip="${esc(_t("Arrange everyone afresh — for every player"))}"><i class="fas fa-wand-magic-sparkles"></i></button>`
@@ -468,7 +468,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
           const types = BOND_TYPES.filter(t => SocialArchetypeManager.bondApproach(t.id) === id).map(t => t.label).join(", ");
           return `<span data-tooltip="${esc(_t("{approach} bonds — {types}", { approach: ap.label, types }))}"><span style="color:${ap.color}">◼</span> <i style="color:${ap.color}">${ap.label}</i></span>`;
         }).join("")}
-        <span><span class="tsl-viz-legend-hold">⟶</span> ${_t("a String: who holds one on whom")}</span>
+        <span><span class="tsl-viz-legend-hold">⟶</span> ${_t("a String: who has something on whom")}</span>
         <span class="tsl-viz-legend-note">${_t("thicker = stronger · dashed = hostile")}</span>
       </div>
       <div class="tsl-viz-hint"><i class="fas fa-hand-pointer"></i> ${_t("Drag a portrait or a caption to move it · drag the background to pan · the wheel zooms · a click shows who they are and what ties them.")}${isGM
@@ -576,7 +576,7 @@ class TSLSceneVisualizer extends _TSLVizBase {
       if (crowd && !lit?.pair(h.from, h.to)) return "";   // the arrow is enough
       const p = this._holdPath(h);
       if (!p) return "";
-      const tip = _t("{holder} holds a String on {target}", { holder: game.actors.get(h.from)?.name ?? "?", target: game.actors.get(h.to)?.name ?? "?" });
+      const tip = _t("{holder} has a String on {target}", { holder: game.actors.get(h.from)?.name ?? "?", target: game.actors.get(h.to)?.name ?? "?" });
       return `<div class="tsl-viz-hold-chip${lit && !lit.pair(h.from, h.to) ? " dim" : ""}" data-edge="${[h.from, h.to].sort().join("|")}" style="left:${p.mx.toFixed(1)}px;top:${p.my.toFixed(1)}px" data-tooltip="${esc(tip)}"><i class="fas fa-masks-theater"></i></div>`;
     }).join("");
     return edgeChips + holdChips;
@@ -619,8 +619,8 @@ class TSLSceneVisualizer extends _TSLVizBase {
     const holdsOn = this._holds.filter(h => h.from === id).map(h => esc(game.actors.get(h.to)?.name ?? "?"));
     const heldBy  = this._holds.filter(h => h.to === id).map(h => esc(game.actors.get(h.from)?.name ?? "?"));
     const strings = [
-      holdsOn.length ? `<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${_t("Holds a String on: {list}", { list: holdsOn.join(", ") })}</div>` : "",
-      heldBy.length ? `<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${_t("A String on them is held by: {list}", { list: heldBy.join(", ") })}</div>` : "",
+      holdsOn.length ? `<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${_t("Has a String on: {list}", { list: holdsOn.join(", ") })}</div>` : "",
+      heldBy.length ? `<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${_t("Who has a String on them: {list}", { list: heldBy.join(", ") })}</div>` : "",
     ].join("");
     return `
       <div class="tsl-viz-p-head"><img src="${esc(nd.img)}" alt=""><div><b>${esc(nd.name)}</b>${nd.title ? `<small>${esc(nd.title)}</small>` : ""}${nature ? `<div>${nature}</div>` : ""}</div></div>
@@ -651,11 +651,11 @@ class TSLSceneVisualizer extends _TSLVizBase {
       const ap = APPROACHES[SocialArchetypeManager.bondApproach(e.type)];
       if (ap && e.strength) rows.push(`<div class="tsl-viz-p-row tsl-viz-dim">${e.hostile
         ? _t("+{n} on {approach} against each other, −{n} on anything else: they won't hear each other out.", { n: e.strength, approach: ap.label })
-        : _t("+{n} on {approach} against each other", { n: e.strength, approach: ap.label })}</div>`);
+        : _t("+{n} on {approach} when they talk to each other", { n: e.strength, approach: ap.label })}</div>`);
     } else rows.push(`<div class="tsl-viz-p-row tsl-viz-dim">${_t("No bond between them yet.")}</div>`);
     if (e?.label) rows.push(`<div class="tsl-viz-p-row tsl-viz-p-caption">«${esc(e.label)}»</div>`);
     for (const h of this._holds.filter(h => [h.from, h.to].sort().join("|") === key)) {
-      rows.push(`<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${esc(_t("{holder} holds a String on {target}", { holder: game.actors.get(h.from)?.name ?? "?", target: game.actors.get(h.to)?.name ?? "?" }))}</div>`);
+      rows.push(`<div class="tsl-viz-p-row"><i class="fas fa-masks-theater"></i> ${esc(_t("{holder} has a String on {target}", { holder: game.actors.get(h.from)?.name ?? "?", target: game.actors.get(h.to)?.name ?? "?" }))}</div>`);
     }
     const mayLabel = game.user.isGM || a.isOwner || b.isOwner;
     return `

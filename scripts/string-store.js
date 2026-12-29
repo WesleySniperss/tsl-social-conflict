@@ -207,12 +207,16 @@ class TSLStringStore {
     const now = TSLBondStore.find(holder.id, target.id);
     const t = SocialArchetypeManager.getBondType(now?.type);
     const esc = foundry.utils.escapeHTML;
-    const dots = "●".repeat(Math.min(3, Math.abs(now?.attitude ?? 0))) || "○";
+    // What it was, what it is — and what that depth opens (●● the ability, ●●● the signature).
+    const was = fresh ? 0 : cur, is = Math.min(3, Math.abs(now?.attitude ?? 0));
+    const data = { type: esc(t.label), from: TSLBondStore.dots(was), to: TSLBondStore.dots(is) };
+    const power = is <= was ? null : is === 3 ? SocialArchetypeManager.getBondSignature(t.id) : is === 2 ? SocialArchetypeManager.getBondAbility(t.id) : null;
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: holder }),
       content: `<div class="tsl-x-card tsl-x-card--slim tsl-x--success">
         <div class="tsl-x-head"><i class="fas fa-link"></i><span class="tsl-x-title">${_t("{holder} invests a String in the bond with {target}", { holder: esc(holder.name), target: esc(target.name) })}</span></div>
-        <div class="tsl-x-outcome">${!fresh && type.hostile ? _t("Making peace: {type} eases to {dots}.", { type: esc(t.label), dots }) : _t("{type} — {dots}.", { type: esc(t.label), dots })}</div>
+        <div class="tsl-x-outcome">${!fresh && type.hostile ? _t("Making peace — {type}: {from} → {to}", data) : _t("{type}: {from} → {to}", data)}</div>${power ? `
+        <ul class="tsl-x-after"><li class="tsl-x-after-item">${_t("Opened: <b>{power}</b> — once per long rest.", { power: esc(power.label) })}</li></ul>` : ""}
       </div>`,
     });
     return now;
@@ -258,7 +262,7 @@ class TSLStringStore {
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor: holder }),
       content: `<div class="tsl-x-card tsl-x--good">
-        <div class="tsl-x-head"><i class="fas fa-masks-theater"></i><span class="tsl-x-title">${_t("A String is pulled")}</span></div>
+        <div class="tsl-x-head"><i class="fas fa-masks-theater"></i><span class="tsl-x-title">${_t("A String is spent")}</span></div>
         <div class="tsl-x-who">${esc(holder.name)} → ${esc(target.name)}</div>
         <div class="tsl-x-outcome">${guard ? _t("+5 AC until the start of your next turn") : _t("+5 to the next attack, check or save against them")}</div>
         <ul class="tsl-x-after"><li class="tsl-x-after-item">${_t("It's on the sheet now and ends by itself once used.")} ${_t("Strings left on them: {n}.", { n: left })}</li></ul>

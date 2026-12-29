@@ -107,6 +107,16 @@ body {
 .tsl-m3 .window-content :is(input, textarea)::placeholder { color: var(--md-outline) !important; opacity: 1; }
 .tsl-field-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-top: 8px; }
 .tsl-field-row:has(textarea) { align-items: start; }
+.tsl-field-row:has(.tsl-bond-type) { grid-template-columns: max-content minmax(0, 1fr); margin-bottom: 8px; }
+/* the dossier: what the field is and what it does; the field, as tall as its words, a dice beside it; how to show a rolled line */
+.tsl-dossier-row { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 4px 8px; align-items: start; }
+.tsl-sec > .tsl-dossier-row { margin-top: 14px !important; }
+.tsl-dossier-head { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--md-on-surface-variant) !important; }
+.tsl-dossier-head b { margin-right: 6px; font-size: 14px; font-weight: 600; color: var(--md-on-surface) !important; }
+.tsl-m3 .window-content .tsl-dossier-row textarea { field-sizing: content; resize: none; }
+.tsl-m3 .window-content .tsl-dossier-row .tsl-icon-btn { margin-top: 2px; }
+.tsl-tell { display: block; font-size: 13px; line-height: 17px; color: var(--md-on-surface-variant) !important; }
+.tsl-dossier-row > .tsl-tell { grid-column: 1 / -1; padding-left: 13px; }
 .tsl-m3 .window-content .tsl-field-row label { font-size: 14px; line-height: 18px; color: var(--md-on-surface-variant) !important; }
 .tsl-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; cursor: pointer; font-size: 14px; }
 .tsl-m3 .window-content .tsl-check input {
@@ -161,13 +171,14 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-subfold > summary + * { margin-top: 4px; }
 
 /* facts: a name and what it is */
-.tsl-facts { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 12px; font-size: 14px; line-height: 18px; }
+.tsl-facts { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 6px 12px; font-size: 14px; line-height: 18px; }
 .tsl-facts > :nth-child(odd):not(.tsl-good, .tsl-bad) { color: var(--md-on-surface-variant) !important; }
 .tsl-m3 .window-content .tsl-facts i:not(.fas) { color: var(--md-on-surface-variant) !important; }
 
 /* ── Emotions ─────────────────────────────────────────────────────────────── */
-.tsl-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
-.tsl-m3 .window-content .tsl-tile { flex: 1 1 auto; justify-content: center; padding: 0 8px; gap: 6px; overflow: hidden; }
+.tsl-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+/* all five in one row at the window's own width, in either language */
+.tsl-m3 .window-content .tsl-tile { flex: 1 1 auto; justify-content: center; padding: 0 5px; gap: 5px; overflow: hidden; font-size: 14px; }
 .tsl-tile img { width: 18px; height: 18px; flex: 0 0 auto; opacity: 0.75; }
 .tsl-tile.on img { opacity: 1; }
 .tsl-m3 .window-content .tsl-tile b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
@@ -194,7 +205,9 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-sr-name, .tsl-bond-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tsl-sr-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tsl-sr-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 8px 48px; }
-.tsl-hold-tag { flex: 0 0 auto; font-size: 13px; line-height: 16px; color: var(--md-on-surface-variant) !important; }
+.tsl-ell { display: inline-block; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.tsl-people-sec .tsl-ell { max-width: 170px; }
+.tsl-hold-tag { flex: 0 1 auto; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 16px; color: var(--md-on-surface-variant) !important; }
 .tsl-hold-tag--theirs { color: var(--md-bad) !important; }
 .tsl-dots { font-size: 10px; letter-spacing: 1px; }
 .tsl-m3 .window-content .tsl-bs-ico { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; opacity: 0.85; }
@@ -292,8 +305,14 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-ap--key .tsl-ap-rel { color: var(--md-good) !important; }
 .tsl-ap--wall .tsl-ap-rel { color: var(--md-bad) !important; }
 .tsl-ap--only { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin-top: 12px; }
-.tsl-read-finds { display: flex; flex-direction: column; }
-.tsl-find-had { text-decoration: line-through; color: var(--md-outline) !important; }
+/* a way of reading: a card with what it can find out — a pick inside it picks the way, too */
+.tsl-read-way { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; box-sizing: border-box; position: relative; cursor: pointer;
+  background: var(--md-surface-high) !important; border: 1px solid transparent; border-radius: var(--md-m); }
+.tsl-read-way.on { background: var(--md-secondary-container) !important; border-color: var(--md-primary); }
+.tsl-read-way .tsl-chips { gap: 5px; margin: 4px 0; }
+.tsl-m3 .window-content .tsl-find { --_bg: transparent; --_bd: var(--md-outline); --_fg: var(--md-on-surface); padding: 0 8px; font-size: 14px; }
+.tsl-m3 .window-content .tsl-find.on { --_bg: var(--md-primary); --_fg: var(--md-on-primary); --_bd: transparent; }
+.tsl-m3 .window-content .tsl-find:disabled { --_bd: transparent; --_fg: var(--md-on-surface-variant); padding: 0 3px; gap: 5px; }
 
 .tsl-pick { margin-top: 16px; }
 .tsl-pick-title { margin-bottom: 8px; }
@@ -334,6 +353,8 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-feel--icon img { width: 20px; height: 20px; opacity: 0.6; }
 .tsl-m3 .window-content .tsl-feel--icon.on { --_bg: var(--md-secondary-container); }
 .tsl-feel--icon.on img { opacity: 1; }
+.tsl-chips + :is(.tsl-sign-row, .tsl-sign-own) { min-height: 32px; margin: 12px 0 !important; }
+.tsl-sign-do { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .tsl-sign-row, .tsl-lie { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 18px; }
 .tsl-abil { font-size: 14px; line-height: 18px; }
 .tsl-abil-use { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
@@ -412,6 +433,7 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-x-head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .tsl-x-head > i { color: var(--tsl-rose); }
 .tsl-x-title { flex: 1 1 auto; }
+.tsl-x-title small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; opacity: 0.85; }
 .tsl-x-tag { font-size: 12px; font-weight: 400; white-space: nowrap; }
 .tsl-x-tag--key { color: var(--tsl-good); }
 .tsl-x-tag--wall { color: var(--tsl-bad); }
@@ -434,10 +456,12 @@ details[open] > summary .tsl-fold-i { transform: rotate(180deg); }
 .tsl-x-after-item::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.5; }
 .tsl-x-after--good::before { background: var(--tsl-good); opacity: 1; }
 .tsl-x-after--bad::before { background: var(--tsl-bad); opacity: 1; }
-/* our white glyphs sit on a dark spot, so they read in a light chat too */
-.tsl-emo-ico { width: 18px; height: 18px; padding: 2px; box-sizing: border-box; border-radius: 4px; background: rgba(0, 0, 0, 0.65); vertical-align: -4px; }
+/* our white glyphs sit on a dark spot, so they read in a light chat too; inline — Foundry's reset makes every img a block */
+.tsl-emo-ico { display: inline-block; width: 18px; height: 18px; padding: 2px; box-sizing: border-box; border-radius: 4px; background: rgba(0, 0, 0, 0.65); vertical-align: -4px; }
 .tsl-x-choices, .tsl-ab-btns, .tsl-letgo-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tsl-x-card :is(.tsl-x-choices, .tsl-ab-btns, .tsl-letgo-btns) button { flex: 1 1 auto; width: auto; height: auto; min-height: 30px; margin: 0; padding: 4px 10px; line-height: 1.25; font-family: inherit; }
+.tsl-x-card .tsl-ab-btns .tsl-ab-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+.tsl-x-card .tsl-ab-btn small { font-size: 12px; font-weight: 400; opacity: 0.85; }
 .tsl-ab-name { font-weight: 700; }
 .tsl-ab-wait { font-size: 12px; opacity: 0.8; }
 

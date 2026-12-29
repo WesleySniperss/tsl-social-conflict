@@ -224,11 +224,12 @@ class TSLBondAuras {
     if (gives) lines.push(`<b>${esc(type.aura.label)}</b>: ${esc(gives)}`);
     const theirs = TSLBondStore.find(partner.id, actor.id);
     const g = theirs ? (SocialArchetypeManager.getBondType(theirs.type).guard ?? 0) * TSLBondStore.getStrength(partner.id, actor.id) : 0;
-    if (g) lines.push(esc(g < 0 ? _t("their guard is down for you: they're easier to move") : _t("they're wary of you: they're harder to move")));
+    const pc = SocialArchetypeManager.isPC(actor);   // an NPC never asks with a roll, and on their token both sides are "them": names
+    if (g && pc) lines.push(esc(g < 0 ? _t("their guard is down for you: they're easier to move") : _t("they're wary of you: they're harder to move")));
     // Everything about the bond sits in the status's own text — the platform shows it wherever it shows
     // a status (a5e: the Effects Panel's tooltip): the Strings both ways, the ●● ability, the ●●● signature.
-    if (TSLStringStore.countOn(actor.id, partner.id) > 0) lines.push(`<i class="fas fa-check"></i> ${esc(_t("String on them"))}`);
-    if (TSLStringStore.countOn(partner.id, actor.id) > 0) lines.push(`<i class="fas fa-triangle-exclamation"></i> ${esc(_t("String on you"))}`);
+    if (TSLStringStore.countOn(actor.id, partner.id) > 0) lines.push(`<i class="fas fa-check"></i> ${esc(pc ? _t("String on them") : _t("String on {name}", { name: partner.name }))}`);
+    if (TSLStringStore.countOn(partner.id, actor.id) > 0) lines.push(`<i class="fas fa-triangle-exclamation"></i> ${esc(pc ? _t("String on you") : _t("String on {name}", { name: actor.name }))}`);
     const ability = type.id !== "stranger" && str >= 2 ? SocialArchetypeManager.getBondAbility(type.id) : null;
     if (ability) lines.push(`●● <b>${esc(ability.label)}</b> — ${esc(w.bond?.abUsed ? _t("spent") : _t("ready"))}`);
     const signature = type.id !== "stranger" && str >= 3 ? SocialArchetypeManager.getBondSignature(type.id) : null;

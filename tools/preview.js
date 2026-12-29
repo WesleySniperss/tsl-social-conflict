@@ -78,8 +78,10 @@ async function setup() {
   await SAM.setArchetype(roell, "tyrant");
   await SAM.setArchetype(duke, "machiavellian");
   await SAM.setArchetype(ilse, "dogmatic");
+  // Roell came off the dossier's dice (every field a line of the tables, how it shows with it) — but for the Agenda, the GM's own. The duke's is empty.
+  const rolled = (f, i) => { const e = R.DOSSIER_TABLES[f].tyrant[i]; return R._t(Array.isArray(e) ? e[0] : e); };
   await SAM.setActorData(roell, { intent: "Keep the river gate shut until the duke arrives.",
-    points: { desire: "To be obeyed without asking twice", fear: "Looking weak before his men", mask: "Calm, bored authority", line: "He will never kneel in public" } });
+    points: { desire: rolled("desire", 4), fear: rolled("fear", 1), mask: rolled("mask", 5), line: rolled("line", 6) } });
   await SAM.setActorData(ilse, { intent: "Find out who let the heretic out.",
     points: { desire: "A clean confession", fear: "That the abbess is the heretic", mask: "Patient, cold courtesy", line: "She will not lie under the roof of the chapel" } });
   await BS.add("lyra", "roell", { type: "rival", attitude: 2 });
@@ -153,13 +155,19 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
     await r(mira, duke, { technique: "seduce", size: "small" }, [5, 2]);                     // his Desire
     await T.exposeLie(duke, T.lies(duke)[0]?.id);                                            // the lie comes out
     await SS.add("lyra", "duke", 1);
-    await R.TSLEmotions.clear(mira, "frightened", "lyra");                                    // Lyra comforts Mira
+    await R.TSLEmotions.clear(mira, "frightened");
     // The captain pulls his String on Lyra: a card that waits for her answer — and one already answered.
     await SS.add("roell", "lyra", 1); await SS.add("lyra", "roell", 1);
     const AB = R.TSLAbilities, ord = AB.find(roell, "order"), ex = AB.find(roell, "example");
     cards.push({ speaker: { alias: "Captain Roell" }, content: AB._card(roell, lyra, ord) });
-    cards.push({ speaker: { alias: "Captain Roell" }, content: AB._card(roell, lyra, ex, [{ html: AB.fill(ex.outcomes[1].result, { pc: "Lyra Vane", npc: "Captain Roell", who: "Mira Ashgrove" }), tone: "bad" }, { html: "The String is spent.", tone: "" }]) });
+    cards.push({ speaker: { alias: "Captain Roell" }, content: AB._card(roell, lyra, ex, [{ html: AB.fill(ex.outcomes[1].result, { pc: "Lyra Vane", npc: "Captain Roell", who: "Mira Ashgrove" }), tone: "bad" }, { html: R._t("The String is spent."), tone: "" }]) });
     await SS.remind(lyra, roell, { size: "costly" });
+    { // A String invested (for the table), dots changed by hand (for the GM) — on a bond put back afterwards.
+      const TB = R.TSLBondStore, b = TB.find("lyra", "mira") ?? await TB.add("lyra", "mira", { type: "friend", attitude: 1 }), was = { type: b.type, attitude: b.attitude }, users = game.users.filter;
+      await TB.update("lyra", b.id, { type: "friend", attitude: 1 }); await SS.add("lyra", "mira", 1); await SS.invest(lyra, mira);
+      game.users.filter = (f) => [{ id: "gm1", isGM: true }].filter(f); await TB.setByHand("lyra", b.id, 1); game.users.filter = users;
+      await TB.update("lyra", b.id, was);
+    }
   }
   const li = (c) => `<li class="chat-message message flexcol theme-light"><header class="message-header flexrow"><h4 class="message-sender">${c.speaker?.alias ?? "Lyra Vane"}</h4><span class="message-metadata"><time class="message-timestamp">just now</time></span></header><div class="message-content">${c.content ?? ""}</div></li>`;
   // What a GM's screen adds to a card (TSLTalk.bindDc): this page has no live DOM.
@@ -178,6 +186,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
   await ilse.setFlag("tsl-social-conflict", "lies", [{ id: "lie1", byId: "lyra", at: Date.now() }]);
 
   page("chronicle-profile-npc", await chron(roell, "profile"), 560, 1250);
+  page("chronicle-profile-npc-empty", await chron(duke, "profile"), 560, 1250);
   page("chronicle-profile-npc-player", await chron(duke, "profile", {}, "player"), 560, 1000);
   page("chronicle-profile-pc", await chron(lyra, "profile", {}, "player"), 560, 1500);
   page("chronicle-bonds", await chron(lyra, "bonds", { _expandedBonds: new Set(BS.getList("lyra").map((b) => b.id)) }, "player"), 560, 1300);
@@ -218,6 +227,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
   page("chronicle-talk-gm", await chron(lyra, "talk", { _tTarget: "ilse", _tTech: "argument" }), 560, 1250);
   page("chronicle-talk-npc-gm", await chron(ilse, "talk"), 560, 2400);
   page("chronicle-talk-npc-word", await chron(roell, "talk"), 560, 2400);
+  page("chronicle-talk-npc-empty", await chron(duke, "talk"), 560, 2400);   // an empty dossier: their nature answers, one button fills it
   for (const cat of ["start", "roll", "people", "emo", "strings", "bonds", "gm"]) {
     page(`chronicle-codex-${cat}`, await chron(lyra, "codex", { _codexCat: cat }), 560, 2600);
   }
@@ -292,7 +302,7 @@ const safe = async (fn) => { try { return await fn(); } catch (e) { return `<pre
       if (!held) await R.TSLStringStore.add(roell.id, lyra.id, 1);
       await R.TSLAbilities.promptPull(roell, lyra);   // a second String they'd take: use the one they hold?
       if (!held) await R.TSLStringStore.spend(roell.id, lyra.id); }
-    await T.promptStringBurn(lyra, roell, 12, 14, 1);
+    await T.promptStringBurn(lyra, roell, { technique: "argument", total: 12, dc: 14, grade: "failure", would: "success" });
     await new R.SocialFencingApp(lyra)._promptPull(roell);
     await new R.SocialFencingApp(lyra)._promptLetGo(lyra, "angry");
     const dl = dialogs.map((d) => windowHTML({ id: "dlg", classes: d.opts?.classes ?? ["dialog"], title: d.title ?? "Dialog", width: d.opts?.width ?? 400,

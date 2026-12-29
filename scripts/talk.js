@@ -46,8 +46,8 @@
  *   HURTS — the emotion a BAD miss leaves on whoever missed against them
  *           (emotions.js) — and any miss of an all-in or a Provoke. Whether
  *           they'll hear you again is the GM's call, as at any table.
- *   AUDIENCE — what witnesses do to an ask: some natures bend before an
- *           audience (+2), some harden (−2). Applied after the roll, like the
+ *   AUDIENCE — what witnesses do to an ask: with some natures it goes easier
+ *           before an audience (+2), with some harder (−2). Applied after the roll, like the
  *           key and the wall. A no before witnesses shames you (Ashamed).
  *
  * Rolls happen on the speaker's client; what follows (emotions, Strings,
@@ -85,7 +85,7 @@ const SKILL_ABILITY = { per: "cha", dec: "cha", itm: "cha", prf: "cha", ins: "wi
 
 /** How big the ask is — by what it costs THEM. Shifts the DC. */
 const ASK_SIZES = {
-  small:   { id: "small",   dc: -4, label: "A small ask",   short: "Small",   hint: "a favour, a door, something they don't guard" },
+  small:   { id: "small",   dc: -4, label: "A small ask",   short: "Small",   hint: "a small favour, something they won't miss" },
   costly:  { id: "costly",  dc: 0,  label: "A costly ask",  short: "Costly",  hint: "something it costs them to give" },
   against: { id: "against", dc: 4,  label: "Against them",  short: "Against", hint: "something against their interests or loyalties — say what makes them listen" },
 };
@@ -93,9 +93,9 @@ const ASK_ORDER = ["small", "costly", "against"];
 
 /** What a maneuver does: the ask, the all-in gamble, or a read. */
 const TECH_JOBS = {
-  read:   { id: "read",   label: "Read",   icon: "fa-eye",          hint: "When the talk doesn't show it — four ways: watch, provoke, confide, question. Each finds its own and costs its own." },
-  ask:    { id: "ask",    label: "Ask",    icon: "fa-hand-holding", hint: "You've made your case: will they do it? Sized by what it costs them; the way your words came at them decides what winning costs." },
-  gambit: { id: "gambit", label: "All in", icon: "fa-dice",         hint: "A gamble on what you know of them — it works on anything, and the consequences last." },
+  read:   { id: "read",   label: "Read",   icon: "fa-eye",          hint: "When the talk itself doesn't show it. Four ways: watch, provoke, confide, question. Each tells something of its own, and a miss costs its own, too." },
+  ask:    { id: "ask",    label: "Ask",    icon: "fa-hand-holding", hint: "You ask for something: will they do it? Its size is what it costs them; the approach decides what a “yes” costs you." },
+  gambit: { id: "gambit", label: "All in", icon: "fa-dice",         hint: "You stake it all on what you know about them. Ask for anything you like, but it will cost you." },
 };
 const JOB_ORDER = ["read", "ask", "gambit"];
 
@@ -111,66 +111,67 @@ const JOB_ORDER = ["read", "ask", "gambit"];
  */
 const TECHNIQUES = {
   // ── Four ways to read someone (the user, 2026-11-14: «Мало прийомів на інсайт, вони одноманітні і не цікаві») ──
-  // HOW you read them IS what you look for (the user's pick, 2026-11-20: «Спосіб і є питання» — a list
-  // of questions to pick was «важко і не зрозуміло»): each way finds its own two things (`asks`, in
-  // order) — a hit, the first still unknown; a strong hit, both — told straight on the card. Who is good
-  // at it (the pair), whether their nature meets it (an approach: the key/wall die — and the dice show
-  // it), and what a miss costs (`missCost`) are the way's own. A hit also notices a sign of who they
-  // are. None wins a String.
+  // Each way reaches its own few things (`asks`): threats bring out fear, openness brings out longing —
+  // one list of every question was «важко і не зрозуміло» (the user, 2026-11-19). WHICH of them, the
+  // player picks (the user, 2026-12-28: «хай гравець сам обирає що саме»; 3.21–3.26 took the first one
+  // unknown): a hit tells that, a strong hit one more of the same way — straight, on the card. Who is
+  // good at it (the pair), whether their nature meets it (an approach: the key/wall die — and the dice
+  // show it), and what a miss costs (`missCost`) are the way's own. A hit also notices a sign of who
+  // they are. None wins a String.
   read:      { approach: null,       job: "read",   label: "Watch", skills: ["ins", "inv"],
     asks: ["truth", "intent"], missCost: null,
     line: "say little, and watch how they answer",
-    win: "whether they're telling the truth — on a strong hit, what they're after right now too — and a sign of who they are",
+    win: "you pick: whether they're telling the truth, or what they want right now; a strong hit tells both — and a sign of who they are",
     miss: "they notice you watching, and that's all: watching is safe",
     rule: "No approach, so their nature neither helps nor hinders. A miss costs nothing: they only notice you watching." },
   provoke:   { approach: "pressure", job: "read",   label: "Provoke", skills: ["itm", "ins"],
     asks: ["wall", "fear"], missCost: "emotion",
     line: "needle them until they say too much",
-    win: "what works worst on them — on a strong hit, what they fear too — and a sign of who they are",
-    miss: "they don't take the bait — they hit back their own way: their emotion on you",
-    rule: "You read them through Pressure: advantage if it works best on them, disadvantage if worst — and the dice tell you which. A miss: their emotion on you." },
+    win: "you pick: what works worst on them, or what they fear; a strong hit tells both — and a sign of who they are",
+    miss: "they don't take the bait, and it's you who's left with an emotion — which one depends on who they are",
+    rule: "You read them through Pressure: advantage if it works best on them, disadvantage if worst — and the dice tell you which. A miss leaves you with an emotion." },
   confide:   { approach: "heart",    job: "read",   label: "Confide", skills: ["per", "ins"],
     asks: ["key", "desire"], missCost: "string",
-    line: "open up, so they open up too",
-    win: "what works best on them — on a strong hit, what they long for too — and a sign of who they are",
-    miss: "you showed your heart and they kept theirs — a String on you",
+    line: "tell them something about yourself, so that they tell you something back",
+    win: "you pick: what works best on them, or what they long for; a strong hit tells both — and a sign of who they are",
+    miss: "you've told them about yourself, and they've told you nothing — they take a String on you",
     rule: "You read them through Heart: advantage if it works best on them, disadvantage if worst — and the dice tell you which. A miss: a String on you." },
   question:  { approach: "reason",   job: "read",   label: "Question", skills: ["inv", "his"],
-    asks: ["audience", "price"], missCost: "wary",
-    line: "press their story until it stops adding up",
-    win: "how they act before witnesses — on a strong hit, what they'd want in return too — and a sign of who they are",
+    asks: ["audience", "price", "line"], missCost: "wary",
+    line: "keep asking, and catch them where the answers don't fit",
+    win: "you pick: how they act before witnesses, what they'd want in return, or what they'd never do; a strong hit tells two — and a sign of who they are",
     miss: "they see what you're digging for: on their guard — your next roll against them is harder",
     rule: "You read them through Reason: advantage if it works best on them, disadvantage if worst — and the dice tell you which. A miss: they're on their guard, and your next roll against them is harder." },
   demand:    { approach: "pressure", job: "ask",    label: "Demand",    skills: ["itm", "ath"],
     line: "do it — or else",
     win: "they give in — no price; but they remember who made them: they take a String on you",
-    miss: "they push back; a bad miss — they hit back their own way: their emotion and a String on you",
-    rule: "Works: they give in with no price, but they take a String on you. Doesn't: a no; a bad miss — their emotion and a String on you." },
+    miss: "a no; a bad miss also leaves you with an emotion, and gives them a String on you",
+    rule: "Works: they give in with no price, but they take a String on you. Doesn't: a no; a bad miss also leaves you with an emotion, and gives them a String on you." },
   appeal:    { approach: "heart",    job: "ask",    label: "Appeal",    skills: ["per", "prf"],
     line: "ask from the heart",
-    win: "they do it — at their price; a strong hit wins you a String too, and it can pay that price",
-    miss: "you showed your heart: a String on you; a bad miss — their emotion on you too",
-    rule: "Works: they do it, at their price; a strong hit wins a String on them — keep it, or pay the price with it. Doesn't: you showed your heart, and they take a String on you; a bad miss — their emotion too." },
+    win: "they do it — at their price; a strong hit wins you a String too: give it up, and there's no price to pay",
+    miss: "they take a String on you: now they know how you feel; a bad miss also leaves you with an emotion",
+    rule: "Works: they do it, at their price; a strong hit wins a String on them — keep it, or pay the price with it. Doesn't: they take a String on you, for now they know how you feel; a bad miss also leaves you with an emotion." },
   argument:  { approach: "reason",   job: "ask",    label: "Argument",  skills: ["per", "his"],
-    line: "here's why: the facts, the law, what's in it for them",
-    win: "they see it your way and do it — at their price; a strong hit wins you a String too, and it can pay that price",
-    miss: "they out-argue you; a bad miss — their emotion and a String on you",
-    rule: "Works: they do it, at their price; a strong hit wins a String on them — keep it, or pay the price with it. Doesn't: they out-argue you; a bad miss — their emotion and a String on you." },
+    line: "explain why: the facts, the law, what they get out of it",
+    win: "they see it your way and do it — at their price; a strong hit wins you a String too: give it up, and there's no price to pay",
+    miss: "they out-argue you; a bad miss also leaves you with an emotion, and gives them a String on you",
+    rule: "Works: they do it, at their price; a strong hit wins a String on them — keep it, or pay the price with it. Doesn't: they out-argue you; a bad miss also leaves you with an emotion, and gives them a String on you." },
   blackmail: { approach: "pressure", job: "gambit", label: "Blackmail", skills: ["itm", "inv"], needs: "fear",
-    line: "what you hold over them: their Fear, a secret, a debt",
-    win: "they do it, Frightened of you — and they'll pay you back: a String on you",
-    miss: "they call your bluff — their emotion on you; a bad miss — a String too",
+    line: "threaten them with what you know: their Fear, a secret, a debt",
+    win: "they do it out of fear: they're Frightened, and they take a String on you",
+    miss: "they think you're bluffing, and you're left with an emotion; a bad miss also gives them a String on you",
     rule: "Say what you hold over them — a secret from anyone will do: the GM decides if it bites. Their Fear, once the party knows it, adds +2. Either way they may be your Enemy now: the GM says." },
   seduce:    { approach: "heart",    job: "gambit", label: "Seduce",    skills: ["per", "prf"], needs: "desire",
-    line: "their Desire, or what's between you",
-    win: "they do it for you, Charmed — and you let them close: a String on you",
-    miss: "they turn it down — their emotion, and a String on you; if you leaned on a bond of ●● or more, heartbreak instead: Grieving",
-    rule: "Their Desire, once the party knows it, adds +2. Closeness cuts both ways: whatever the dice say, they take a String on you." },
+    line: "promise what they long for, or lean on what's between you",
+    win: "they do it for you: they're Charmed, and they take a String on you",
+    miss: "they turn it down: you're left with an emotion, and they take a String on you; if you leaned on a bond of ●● or more, the emotion is Grieving",
+    rule: "Their Desire, once the party knows it, adds +2. Closeness has its price: whatever the dice say, they take a String on you." },
   deceive:   { approach: null, anyWay: true, job: "gambit", label: "Deceive", skills: ["dec", "prf"], icon: "fa-mask", color: "#a9b4c0",
-    line: "a lie that works — until it doesn't",
-    win: "they believe it and act on it — no price, and no String either; the lie stays on record until it comes out",
-    miss: "they don't believe it; a bad miss — caught: their emotion and a String on you",
-    rule: "It works until it comes out: the GM brings it out, or a bad miss of yours against them does. Then your String on them burns, and they take one on you." },
+    line: "say something untrue, so that they believe it",
+    win: "they believe it and act on it: no price, and no String either; the module remembers the lie until the truth comes out",
+    miss: "they don't believe it; a bad miss means you're caught: you're left with an emotion, and they take a String on you",
+    rule: "It works until the truth comes out: the GM brings it out, or a bad miss of yours against them does. Then you lose your String on them, and they take one on you." },
 };
 for (const [id, t] of Object.entries(TECHNIQUES)) t.id = id;
 const TECHNIQUE_ORDER = Object.keys(TECHNIQUES);
@@ -192,31 +193,34 @@ function approachOf(technique, told = null) {
  * What a Read finds. Two ways to know a person:
  *   • the talk — anything, no roll: the GM plays it, the players name it, the
  *     GM marks it known;
- *   • a Read — each way finds its own two things (TECHNIQUES[way].asks), told
- *     straight on the card (since 3.21, the user: «Спосіб і є питання»; 3.16–3.20
+ *   • a Read — the player picks what to find out, among the things its way can
+ *     reach (TECHNIQUES[way].asks), and it's told straight on the card (3.16–3.20
  *     only SHOWED what they hide and had the players name it — one step too many).
- * Every answer comes with a line of what the players see (READ_HINTS: twenty
- * for each nature and each question) — so there is always something to go on,
- * however little the GM wrote about this person. Where the GM wrote nothing of
- * their own for what they want, fear or are after, that line IS the answer.
+ * Every answer comes with a line of what the players see: how that very fact
+ * shows, when it came off the dossier's dice (DOSSIER_TABLES); else a standard
+ * one (READ_HINTS: twenty for each nature and each question) — so there is
+ * always something to go on, however little the GM wrote about this person.
+ * Where the dossier says nothing of what they want, fear or won't do, their
+ * nature answers; of what they're after right now — that line is the answer.
  * Whatever is known is the party's from then on.
  * (No "after a no" and no mask since 3.18 — the user, 2026-11-14.)
  */
 const READ_QUESTIONS = {
   desire:   { id: "desire",   label: "What do they really want?",       short: "Desire" },
   fear:     { id: "fear",     label: "What do they fear?",              short: "Fear" },
+  line:     { id: "line",     label: "What will they never do?",        short: "What they won't do" },
   key:      { id: "key",      label: "What works best on them?",        short: "What works best" },
   wall:     { id: "wall",     label: "What works worst on them?",       short: "What works worst" },
-  price:    { id: "price",    label: "What would they want in return?", short: "Price" },
-  audience: { id: "audience", label: "Before witnesses — do they bend or harden?", short: "Witnesses" },
+  price:    { id: "price",    label: "What would they want in return?", short: "Price of a “yes”" },
+  audience: { id: "audience", label: "Is it easier or harder before witnesses?", short: "Before witnesses" },
 };
 /** Asked of the moment, not of the person: always open, and nothing to keep. */
-READ_QUESTIONS.intent = { id: "intent", label: "What are they after right now?", short: "What they're after" };
-READ_QUESTIONS.truth = { id: "truth", label: "Are they telling the truth?", short: "Truth" };
+READ_QUESTIONS.intent = { id: "intent", label: "What do they want from us right now?", short: "What they want now" };
+READ_QUESTIONS.truth = { id: "truth", label: "Are they telling the truth?", short: "Are they lying" };
 const READ_MOMENT = ["intent", "truth"];
-const READ_ORDER = ["desire", "fear", "key", "wall", "price", "audience"];
+const READ_ORDER = ["desire", "fear", "line", "key", "wall", "price", "audience"];
 /** The questions that have standard hints (READ_HINTS): everything but "is it true?", which only the GM can answer. */
-const READ_HINTED = ["desire", "fear", "price", "key", "wall", "audience", "intent"];
+const READ_HINTED = ["desire", "fear", "line", "price", "key", "wall", "audience", "intent"];
 
 /** The four grades of an ask, as the table reads them. */
 const TALK_GRADES = {
@@ -487,8 +491,8 @@ class TSLTalk {
 
   /**
    * The GM lets a sign show in the talk — no roll (the talk gives anything):
-   * the party notices it, and the table gets one slim line. `line` is a key of
-   * ARCHETYPE_TELLS (their true nature's).
+   * the party notices it, and the table gets one slim line. `line` is an English
+   * key: a sign of their nature, a standard line, or how a rolled fact shows.
    */
   static async showSign(npc, line) {
     if (!game.user.isGM || !npc || !line) return false;
@@ -583,7 +587,7 @@ class TSLTalk {
     return {
       small:   { label: _t("A small lie"), short: _t("Small lie"), hint: _t("easy to believe, and it costs them little to act on it") },
       costly:  { label: _t("A big lie"),   short: _t("Big lie"),   hint: _t("they'd pay dearly if it isn't true") },
-      against: { label: _t("A bold lie"),  short: _t("Bold lie"),  hint: _t("it goes against what they know or want — and they must swallow it anyway") },
+      against: { label: _t("A bold lie"),  short: _t("Bold lie"),  hint: _t("it goes against what they know or want, and still they have to believe it") },
     }[id] ?? null;
   }
 
@@ -615,7 +619,7 @@ class TSLTalk {
     if (!liar) return;
     const esc = foundry.utils.escapeHTML;
     const lines = [];
-    if (await TSLStringStore.spend(liar.id, npc.id)) lines.push(_t("{liar}'s String on them burns.", { liar: esc(liar.name) }));
+    if (await TSLStringStore.spend(liar.id, npc.id)) lines.push(_t("{liar} loses their String on them.", { liar: esc(liar.name) }));
     if (await TSLStringStore.add(npc.id, liar.id, 1)) lines.push(_t("They take a <b>String</b> on {liar}.", { liar: esc(liar.name) }));
     const s = await TSLBondStore.begin(npc.id, liar.id, "enemy", 2);
     lines.push(s ? TSLTalk._bondLine(npc, liar, s) : _t("What they are to each other now is the GM's call (Bonds)."));
@@ -791,7 +795,7 @@ class TSLTalk {
     // Against their wall your second skill doesn't back you — known, like the die, only now.
     const wallLost = rel === "wall" && pv.backed ? TSLTalk.profBonus(src) : 0;
     total -= wallLost;
-    // Before witnesses, some natures bend and some harden — also known only now.
+    // Before witnesses it's easier with some natures, harder with others — also known only now.
     const audience = pv.witnesses ? SocialArchetypeManager.audienceOf(npc) : 0;
     total += audience;
 
@@ -810,17 +814,17 @@ class TSLTalk {
       }
     }
 
-    // 4) What a read finds (the way you read them decides it), or whether to
-    //    pay their price (a "yes, but") — the speaker decides that.
+    // 4) What a read finds (the speaker picked it: `ask`), or whether to pay
+    //    their price (a "yes, but") — the speaker decides that, too.
     let questions = [], paid = null, terms = false;
     if (pv.job === "read") {
-      questions = TSLTalk.readFinds(npc, pv.technique, grade);
+      questions = TSLTalk.readFinds(npc, pv.technique, grade, opts.ask);
     } else if (grade === "success" && TSLTalk.hasPrice(pv.technique)) {
       paid = await TSLTalk.promptPrice(npc, TSLTalk.priceOf(npc));
     } else if (grade === "strong" && TSLTalk.hasPrice(pv.technique)) {
       // A strong yes still has their price on it: pay it and keep the String the win is worth —
-      // or put that String on it and have it on your terms. With no String to win (one on them
-      // already, or one burned on this roll), the win itself buys the terms.
+      // or give that String up and pay nothing. With no String to win (one on them already, or
+      // one spent on this roll), the win itself settles it: no price.
       const noString = stringSpent || TSLStringStore.isCapped(src.id, npc.id);
       paid = noString ? false : await TSLTalk.promptPrice(npc, TSLTalk.priceOf(npc), { strong: true });
       terms = !paid;
@@ -846,13 +850,13 @@ class TSLTalk {
     const said = (g) => `<b>${esc(TSLTalk.gradeLabel(technique, g))}</b>`;
     return new Promise(resolve => {
       new Dialog({
-        title: _t("{name}: burn your String?", { name: src.name }),
+        title: _t("{name}: spend a String?", { name: src.name }),
         content: `<div class="tsl-dlg">
           <p>${_t("So far: {grade}.", { grade: said(grade) })}</p>
-          <p>${_t("You have a String on {name}. Burn it for +{bonus}, and it becomes: {grade}.", { name: esc(npc.name), bonus: STRING_SPEND_BONUS, grade: said(would) })}</p>
+          <p>${_t("You have a String on {name}. Spend it for +{bonus}, and it becomes: {grade}.", { name: esc(npc.name), bonus: STRING_SPEND_BONUS, grade: said(would) })}</p>
           ${game.user.isGM ? `<p class="notes"><span class="tsl-gm-tag">${_t("GM")}</span> ${_t("{total} against DC {dc}", { total, dc })}</p>` : ""}</div>`,
         buttons: {
-          burn: { icon: '<i class="fas fa-masks-theater"></i>', label: _t("Burn a String (+{bonus})", { bonus: STRING_SPEND_BONUS }), callback: () => resolve(true) },
+          burn: { icon: '<i class="fas fa-masks-theater"></i>', label: _t("Spend the String (+{bonus})", { bonus: STRING_SPEND_BONUS }), callback: () => resolve(true) },
           keep: { label: _t("Let it stand"), callback: () => resolve(false) },
         },
         default: would === "success" || would === "strong" ? "burn" : "keep",
@@ -890,32 +894,34 @@ class TSLTalk {
   }
 
   /**
-   * What a Read of this way finds, by its grade: a hit — the first of its two
-   * still unknown; a strong hit — both. Nothing to pick: HOW you read them is
-   * what you look for (the user, 2026-11-20: «Спосіб і є питання»).
+   * What a Read of this way finds, by its grade: a hit — what the player picked
+   * (`pick`; the first one unknown, when they picked none or know it already);
+   * a strong hit — one more of the same way.
    */
-  static readFinds(npc, technique, grade) {
+  static readFinds(npc, technique, grade, pick = null) {
     const open = TSLTalk.openQuestions(npc, technique);
-    return grade === "strong" ? open.slice(0, 2) : grade === "success" ? open.slice(0, 1) : [];
+    const list = open.includes(pick) ? [pick, ...open.filter(q => q !== pick)] : open;
+    return list.slice(0, grade === "strong" ? 2 : grade === "success" ? 1 : 0);
   }
 
   /**
-   * "Yes, but": they name their price — pay it, or walk away.
-   * `strong`: a big win — the String it's worth can go on the price instead
-   * ("on my terms": no price, no String), or you pay and keep the String.
+   * The price of a yes: they name it — pay it, or walk away.
+   * `strong`: a big win — give up the String it's worth and pay nothing, or
+   * pay and keep the String.
    * Resolves true when the price is paid.
    */
   static async promptPrice(npc, price, { strong = false } = {}) {
     const esc = foundry.utils.escapeHTML;
     if (strong) return new Promise(resolve => {
       new Dialog({
-        title: _t("{name} — yes. On whose terms?", { name: npc.name }),
-        content: `<div class="tsl-dlg"><p>${_t("A strong hit: you win a <b>String</b> on them. Their price still stands:")}</p>
+        title: _t("{name}: the price of a yes", { name: npc.name }),
+        content: `<div class="tsl-dlg"><p>${_t("A strong hit: you win a <b>String</b> on them. But for their yes they want this:")}</p>
           <p class="tsl-dlg-price">${esc(price.text)}</p>
-          <p class="notes">${_t("Pay it and keep the String — or let the String pay for it.")}${price.string ? ` ${_t("Paying it hands them a String on you.")}` : ""}</p></div>`,
+          <p>${price.string ? _t("Pay, and the String is yours — but they take one on you, too. Or give yours up and pay nothing.")
+            : _t("Pay, and the String is yours. Or give up the String and pay nothing.")}</p></div>`,
         buttons: {
-          terms: { icon: '<i class="fas fa-crown"></i>', label: _t("Pay with the String"), callback: () => resolve(false) },
-          pay:   { icon: '<i class="fas fa-handshake"></i>', label: _t("Pay it — keep the String"), callback: () => resolve(true) },
+          terms: { icon: '<i class="fas fa-crown"></i>', label: _t("Give up the String"), callback: () => resolve(false) },
+          pay:   { icon: '<i class="fas fa-handshake"></i>', label: _t("Pay the price"), callback: () => resolve(true) },
         },
         default: "terms",
         close: () => resolve(false),
@@ -923,12 +929,12 @@ class TSLTalk {
     });
     return new Promise(resolve => {
       new Dialog({
-        title: _t("{name} — yes, but…", { name: npc.name }),
+        title: _t("{name}: the price of a yes", { name: npc.name }),
         content: `<div class="tsl-dlg"><p>${_t("They'll do it — for a price:")}</p>
           <p class="tsl-dlg-price">${esc(price.text)}</p>
-          ${price.string ? `<p class="notes">${_t("Paying it hands them a String on you.")}</p>` : ""}</div>`,
+          <p class="notes">${price.string ? `${_t("Paying it hands them a String on you.")} ` : ""}${_t("Walk away, and they won't do it.")}</p></div>`,
         buttons: {
-          pay:  { icon: '<i class="fas fa-handshake"></i>', label: _t("Pay it"), callback: () => resolve(true) },
+          pay:  { icon: '<i class="fas fa-handshake"></i>', label: _t("Pay the price"), callback: () => resolve(true) },
           walk: { label: _t("Walk away"), callback: () => resolve(false) },
         },
         default: "pay",
@@ -945,17 +951,18 @@ class TSLTalk {
     const pts  = SocialArchetypeManager.getCharacterNotes(npc).points;
     switch (q) {
       case "truth": return _t("The GM says on the card whether it's true.");
-      case "intent": return SocialArchetypeManager.getCharacterNotes(npc).intent || _t("The GM tells you what they're after.");
+      case "intent": return SocialArchetypeManager.getCharacterNotes(npc).intent || _t("The GM tells you what they want.");
       case "desire": return pts.desire || arch?.craves || _t("Nothing they let show — the GM describes it.");
       case "fear":   return pts.fear   || arch?.dreads || _t("Nothing they let show — the GM describes it.");
+      case "line":   return pts.line   || arch?.never  || _t("Nothing they let show — the GM describes it.");
       case "key":    return arch ? `${APPROACHES[arch.key].label} — ${arch.keyText}` : _t("Nothing in particular — no approach works better than another.");
       case "wall":   return arch ? `${APPROACHES[arch.wall].label} — ${arch.wallText}` : _t("Nothing in particular — no approach works worse than another.");
       case "price":  return TSLTalk.priceOf(npc).text;
       case "audience": {
         if (!arch) return _t("Witnesses change nothing for them.");
-        return arch.audience > 0 ? _t("They bend before witnesses — {why}.", { why: arch.audienceWhy })
-             : arch.audience < 0 ? _t("They harden before witnesses — {why}.", { why: arch.audienceWhy })
-             : _t("Witnesses change nothing — {why}.", { why: arch.audienceWhy });
+        return arch.audience > 0 ? _t("Before witnesses it's easier: {why}.", { why: arch.audienceWhy })
+             : arch.audience < 0 ? _t("Before witnesses it's harder: {why}.", { why: arch.audienceWhy })
+             : _t("Witnesses change nothing: {why}.", { why: arch.audienceWhy });
       }
     }
     return "";
@@ -996,7 +1003,7 @@ class TSLTalk {
       const fits = move && bites && (move.on === "any" || (move.id === "my-terms" ? won && !priced : won));
       if (fits && await TSLAbilities.promptMove(npc, src, move, p) && await TSLStringStore.spend(npc.id, src.id)) {
         npcMove = move.id;
-        note(_t("{npc} pulls their String on {you}: <b>{move}</b>.", { npc: esc(npc.name), you: esc(src.name), move: esc(move.name) }), "bad");
+        note(_t("{npc} spends their String on {you}: <b>{move}</b>.", { npc: esc(npc.name), you: esc(src.name), move: esc(move.name) }), "bad");
         if (move.id === "strike-back") {
           const was = p.grade;
           p.total -= 5;
@@ -1015,8 +1022,8 @@ class TSLTalk {
     let truth = false;       // a Watch that hit: the GM says on the card whether it's true
     let wary = false;         // a Question that missed: they're on their guard against this speaker
     const wasWary = SocialArchetypeManager.isWary(npc, src.id);
-    const noticed = [];       // what a Read showed (lines of READ_HINTS, English keys), kept with the signs the party has noticed
-    let onTerms = false;      // a strong yes whose String went on their price instead ("on my terms")
+    const noticed = [];       // what a Read showed (lines of READ_HINTS or DOSSIER_TABLES, English keys), kept with the signs the party has noticed
+    let onTerms = false;      // a strong yes with no price paid: the String it was worth given up for it
     // A Seduce that leaned on what's between you (a bond of ●●+, their Desire not played on): refused, it's heartbreak.
     const heartbreak = tech.id === "seduce" && p.lever !== "desire" && TSLBondStore.getStrength(src.id, npc.id) >= 2;
     let stringOnYou = null;   // why they take a String on the speaker — at most one per roll
@@ -1044,21 +1051,21 @@ class TSLTalk {
       note(_t("{icon} <b>{approach}</b> works worst on them — but they're {emotion}: advantage and disadvantage cancel out. A normal roll.", { icon: `<i class="fas fa-equals"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(wallDown) }), "good");
     }
     if (openedBy) {
-      note(p.cancel ? _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage.", { icon: `<i class="fas fa-arrow-up"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) })
-        : _t("{icon} They're <b>{emotion}</b> — {approach} lands: advantage, the better of two dice.", { icon: `<i class="fas fa-arrow-up"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) }), "good");
+      note(p.cancel ? _t("{icon} They're <b>{emotion}</b>, and {approach} plays on it: advantage.", { icon: `<i class="fas fa-arrow-up"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) })
+        : _t("{icon} They're <b>{emotion}</b>, and {approach} plays on it: advantage, the better of two dice.", { icon: `<i class="fas fa-arrow-up"></i>`, approach: APPROACHES[ap].label, emotion: TSLEmotions.openerLabel(openedBy) }), "good");
     }
     // What the speaker carried into it: their emotion's strength or weakness on this skill.
     { const skill = SKILL_LABELS[p.skill] ?? p.skill;
-      if ((p.emoAdv ?? []).length) note(_t("{icon} {who} carries it in: {skill} with advantage ({from}).", { icon: `<i class="fas fa-arrow-up"></i>`, who: esc(src.name), skill, from: esc(p.emoAdv.join(", ")) }), "good");
-      if ((p.emoDis ?? []).length) note(_t("{icon} {who} carries it in: {skill} with disadvantage ({from}).", { icon: `<i class="fas fa-arrow-down"></i>`, who: esc(src.name), skill, from: esc(p.emoDis.join(", ")) }), "bad");
+      if ((p.emoAdv ?? []).length) note(_t("{icon} {who}: {skill} with advantage ({from}).", { icon: `<i class="fas fa-arrow-up"></i>`, who: esc(src.name), skill, from: esc(p.emoAdv.join(", ")) }), "good");
+      if ((p.emoDis ?? []).length) note(_t("{icon} {who}: {skill} with disadvantage ({from}).", { icon: `<i class="fas fa-arrow-down"></i>`, who: esc(src.name), skill, from: esc(p.emoDis.join(", ")) }), "bad");
       if (p.cancel && !wallDown) note(_t("Advantage and disadvantage cancel out — a normal roll."), ""); }
     // And so did the room.
     if (witnesses && arch) {
       if (!known.audience) knownPatch.audience = true;
       const icon = `<i class="fas fa-users"></i>`;
-      if (p.audience > 0) note(_t("{icon} Before witnesses they bend (+{n}) — {why}.", { icon, n: p.audience, why: arch.audienceWhy }), "good");
-      else if (p.audience < 0) note(_t("{icon} Before witnesses they harden (−{n}) — {why}.", { icon, n: -p.audience, why: arch.audienceWhy }), "bad");
-      else note(_t("{icon} Witnesses change nothing for them — {why}.", { icon, why: arch.audienceWhy }), "");
+      if (p.audience > 0) note(_t("{icon} Before witnesses it went easier (+{n}): {why}.", { icon, n: p.audience, why: arch.audienceWhy }), "good");
+      else if (p.audience < 0) note(_t("{icon} Before witnesses it went harder (−{n}): {why}.", { icon, n: -p.audience, why: arch.audienceWhy }), "bad");
+      else note(_t("{icon} Witnesses changed nothing: {why}.", { icon, why: arch.audienceWhy }), "");
     }
 
     switch (job) {
@@ -1067,10 +1074,12 @@ class TSLTalk {
           const seen = SocialArchetypeManager.getSigns(npc);
           const eye = `<i class="fas fa-eye"></i>`;
           for (const q of (p.questions ?? []).filter(id => READ_QUESTIONS[id])) {
-            // Told straight (since 3.21 — no "name it yourself"): the answer, and a standard line of what
-            // the players see — unless the GM wrote their own for this person (a Desire, a Fear, an Agenda).
+            // Told straight (since 3.21 — no "name it yourself"): the answer, and what the players see of it —
+            // how this very fact shows, off the dossier's dice; a standard line of their nature's, where the
+            // dossier is empty; nothing beside the GM's own words.
             const own = !!SocialArchetypeManager.ownFact(npc, q);
-            const hint = arch && !own && READ_HINTED.includes(q) ? SocialArchetypeManager.pickHintKey(arch.id, q, [...seen, ...noticed]) : null;
+            const hint = own ? SocialArchetypeManager.tellOf(npc, q) || null
+              : arch && READ_HINTED.includes(q) ? SocialArchetypeManager.pickHintKey(arch.id, q, [...seen, ...noticed]) : null;
             if (hint) noticed.push(hint);
             // Whether it's true only the GM knows: one click on the card says it, to everyone (bindTruthCard).
             if (q === "truth") {
@@ -1080,8 +1089,9 @@ class TSLTalk {
             }
             const shown = hint ? `<div class="tsl-x-hint">${esc(_t(hint))}</div>` : "";
             if (!READ_MOMENT.includes(q)) knownPatch[q] = true;
-            // What they want, fear or are after, with nothing of the GM's own written: the standard line IS the answer.
-            const answer = (q === "intent" || q === "desire" || q === "fear") && hint ? _t("By the look of it:") : esc(TSLTalk.answerFor(npc, q));
+            // A plain answer first: the dossier's, or — where it's empty — their nature's (the same the party's
+            // panel then shows). What they want right now no nature says: there the standard line IS the answer.
+            const answer = !own && hint && q === "intent" ? _t("By the look of it:") : esc(TSLTalk.answerFor(npc, q));
             note(`${eye} <b>${READ_QUESTIONS[q].label}</b> ${answer}${shown}`, "good");
           }
           if (!(p.questions ?? []).length) note(`${eye} ${_t("Nothing new this way: the party already knows what it shows. Read them another way.")}`, "");
@@ -1089,12 +1099,12 @@ class TSLTalk {
           // What a miss costs is the way you read them: watching, nothing; needling, their emotion;
           // opening up, a String on you; prying, they're on their guard against you.
           const cost = tech.missCost;
-          note(cost === "emotion" ? _t("They don't take the bait — they hit back.")
-            : cost === "string" ? _t("You opened up — and they kept their own counsel.")
+          note(cost === "emotion" ? _t("They don't take the bait.")
+            : cost === "string" ? _t("You told them about yourself, and they told you nothing.")
             : cost === "wary" ? _t("They see what you're digging for — they're on their guard: your next roll against them is harder.")
             : _t("They notice you watching — nothing more comes of it."), "bad");
           if (cost === "emotion" && arch?.press) note(`<i>${esc(arch.press)}</i>`, "");
-          if (cost === "string") stringOnYou = _t("You showed your heart");
+          if (cost === "string") stringOnYou = _t("Now they know how you feel");
           if (cost === "wary") wary = true;
         }
         break;
@@ -1117,7 +1127,9 @@ class TSLTalk {
               note(_t("{who} does it.", { who }), "good");   // their move sets the terms — said below
             } else {
               onTerms = true;
-              note(_t("{who} does it — on {you}'s terms. The String just won paid their price: <i>{price}</i>", { who, you, price: esc(price.text) }), "good");
+              note(p.stringSpent || TSLStringStore.isCapped(src.id, npc.id)   // none to win, none to give up
+                ? _t("{who} does it and asks no price — the win was that strong. They wanted: <i>{price}</i>", { who, price: esc(price.text) })
+                : _t("{who} does it and asks no price: {you} gave up the String just won. They wanted: <i>{price}</i>", { who, you, price: esc(price.text) }), "good");
             }
           }
         } else if (p.grade === "success") {
@@ -1139,8 +1151,8 @@ class TSLTalk {
         } else {
           note(_t("{who} says no.", { who }), "bad");
           if (arch?.press) note(`<i>${esc(arch.press)}</i>`, "");
-          if (ap === "heart") stringOnYou = _t("You showed your heart");
-          else if (p.lever === "fear") stringOnYou = _t("A threat cuts both ways");
+          if (ap === "heart") stringOnYou = _t("Now they know how you feel");
+          else if (p.lever === "fear") stringOnYou = _t("They won't forget the threat");
         }
         if (granted && ap === "pressure") {
           note(_t("They gave in — and they will remember who made them."), "");
@@ -1153,7 +1165,7 @@ class TSLTalk {
         if (hit) {
           granted = true;
           if (tech.id === "blackmail") {
-            note(_t("{who} does it — with your hand at their throat.", { who }), "good");
+            note(_t("{who} does it — out of fear.", { who }), "good");
             note(_t("They'll never forgive it. If they're your Enemy now, the GM sets it in Bonds."), "bad");
             await feel(npc, "frightened", { by: src.id });
             stringOnYou = _t("They'll pay you back");
@@ -1162,10 +1174,9 @@ class TSLTalk {
             // As Blackmail leaves fear, this leaves the system's Charmed.
             const charm = await TSLEmotions.charm(npc, src);
             const heart = CONFIG.statusEffects?.find?.(s => s.id === "charmed")?.img ?? "";
-            if (charm?.added) note(_t("{img} {who} is <b>Charmed</b>: {you} talks to them with advantage, whatever the way, and has no attack to fear from them — until {you} or a friend harms them. The GM takes it off.", { img: `<img class="tsl-emo-ico" src="${heart}" alt="">`, who, you }), "good");
+            if (charm?.added) note(_t("{img} {who} is <b>Charmed</b>: {you} talks to them with advantage, whatever the approach, and they won't attack {you} — until {you} or a friend harms them. The GM takes it off.", { img: `<img class="tsl-emo-ico" src="${heart}" alt="">`, who, you }), "good");
             if (charm?.immune) note(_t("{who} can't be charmed: this yes is all there is.", { who }), "");
             // All in always binds you: closeness cuts both ways.
-            note(_t("You let them close to get it — and they know it."), "");
             stringOnYou = _t("You let them close");
           } else {
             note(_t("{who} believes it — and acts on it.", { who }), "good");
@@ -1177,14 +1188,14 @@ class TSLTalk {
         } else {
           if (arch?.press) note(`<i>${esc(arch.press)}</i>`, "");
           if (tech.id === "blackmail") {
-            note(_t("{who} calls your bluff.", { who }), "bad");
+            note(_t("{who} isn't scared: they think you're bluffing.", { who }), "bad");
             stringOnYou = _t("They know you'd stoop to it");
           } else if (tech.id === "seduce") {
             // Played on what they want: they turn it down. Leaned on what's between you: heartbreak. On charm alone: a no.
             note(heartbreak ? _t("{who} pulls away — heartbreak.", { who })
               : p.lever === "desire" ? _t("{who} sees what you're holding out — and turns it down.", { who })
               : _t("{who} isn't charmed.", { who }), "bad");
-            stringOnYou = _t("You showed your heart");
+            stringOnYou = _t("Now they know how you feel");
           } else {
             note(p.grade === "botch" ? _t("{who} catches the lie.", { who }) : _t("{who} doesn't believe it.", { who }), "bad");
             stringOnYou = _t("Caught lying");
@@ -1222,7 +1233,7 @@ class TSLTalk {
       const emo = !big ? null : heartbreak ? "hopeless" : job === "read" ? (tech.missCost === "emotion" ? arch?.hurts : null) : arch?.hurts;
       if (emo) await feel(src, emo, { by: npc.id });
       else if (witnesses) {
-        note(tech.id === "deceive" ? _t("Caught before witnesses — {you} loses face.", { you }) : _t("Refused before witnesses — {you} loses face.", { you }), "bad");
+        note(tech.id === "deceive" ? _t("Caught lying in front of everyone — {you} is shamed.", { you }) : _t("Refused in front of everyone — {you} is shamed.", { you }), "bad");
         await feel(src, "insecure", { by: npc.id });
       }
       if (p.grade === "botch" && !stringOnYou) stringOnYou = _t("It costs you");
@@ -1243,21 +1254,21 @@ class TSLTalk {
     const readCost = job === "read" && !hit && tech.missCost === "string" && !spentHere;
     if (!sized || spentHere) { stringOnThem = null; if (!readCost) stringOnYou = null; }
     else if (granted) { if (p.grade === "strong" && !onTerms && tech.id !== "deceive") stringOnThem = TSLTalk._winHold(tech.id); }
-    else if (!hit) stringOnYou = p.grade === "botch" ? (stringOnYou ?? _t("They have something on you now")) : exposed ? _t("You showed your heart") : null;
+    else if (!hit) stringOnYou = p.grade === "botch" ? (stringOnYou ?? _t("They have something on you now")) : exposed ? _t("Now they know how you feel") : null;
     if (stringOnThem) {
       const n = await TSLStringStore.add(src.id, npc.id, 1);
       note(n ? _t("{why} — {you} takes a <b>String</b> on them.", { why: stringOnThem, you })
-        : _t("{why} — but {you} already holds a String on them: one at a time.", { why: stringOnThem, you }), n ? "good" : "");
+        : _t("{why} — but {you} already has a String on them: one at a time.", { why: stringOnThem, you }), n ? "good" : "");
     }
     let second = false;   // they'd have taken one — and hold one already
     if (stringOnYou) {
       const n = await TSLStringStore.add(npc.id, src.id, 1);
       second = !n;
       note(n ? _t("{why}: they take a <b>String</b> on {you}.", { why: stringOnYou, you })
-        : _t("{why} — but they already hold a String on {you}: one at a time.", { why: stringOnYou, you }), n ? "bad" : "");
+        : _t("{why} — but they already have a String on {you}: one at a time.", { why: stringOnYou, you }), n ? "bad" : "");
     }
-    if (sized && spentHere) note(_t("A String was spent on this roll — no String moves after it."), "");
-    if (p.stringSpent) note(_t("{you} burned a String on them (+{bonus}).", { you, bonus: STRING_SPEND_BONUS }), "");
+    if (p.stringSpent) note(_t("{you} spent a String on them (+{bonus}), so nobody gets a new one for this roll.", { you, bonus: STRING_SPEND_BONUS }), "");
+    else if (sized && spentHere) note(_t("A String was spent on this roll, so nobody gets a new one for it."), "");
 
     // The dice against the party's guess at who they are: evidence, for or against it. Only what the
     // card already shows (a key, a wall, or neither) is compared with the guess — nothing new is told.
@@ -1281,7 +1292,9 @@ class TSLTalk {
     // On their guard: it weighed on this roll (it was in the DC) and drops — unless this very roll raised it.
     if (wary !== wasWary) learned.wary = [...(SocialArchetypeManager.getActorData(npc).wary ?? []).filter(id => id !== src.id), ...(wary ? [src.id] : [])];
 
-    const reaction = rel === "key" && hit && arch ? SocialArchetypeManager.pickReaction(arch.id) : null;
+    // How it looks when that way works best on them — where they do something for you: an ask, a Seduce, a lie.
+    // (A Read shows its own signs; Blackmail leaves fear, and the card says so.)
+    const reaction = rel === "key" && hit && arch && job !== "read" && tech.id !== "blackmail" ? SocialArchetypeManager.pickReaction(arch.id) : null;
     // A Read that hits also notices one thing they can't help showing — a sign of who they really are
     // (one of 40 per nature). Evidence for the table, never the name. The party keeps it (its English
     // line, so every client reads it in its own language), and what each answer showed with it: signs
@@ -1394,7 +1407,7 @@ class TSLTalk {
     const esc = foundry.utils.escapeHTML;
     const ap = APPROACHES[approachOf(tech.id, p.approach)];
     const sized = tech.job === "ask" || tech.job === "gambit";
-    const title = `${ap ? `${ap.label} · ` : ""}${tech.label}${sized ? ` · ${(tech.anyWay ? TSLTalk.lieSize(p.size) : ASK_SIZES[p.size])?.short ?? ""}` : ""}`;
+    const how = [ap?.label, sized ? (tech.anyWay ? TSLTalk.lieSize(p.size) : ASK_SIZES[p.size])?.short : null].filter(Boolean).join(" · ");
     const tag = rel === "key" ? `<span class="tsl-x-tag tsl-x-tag--key"><i class="fas fa-arrow-up"></i> ${_t("Works best")}</span>`
       : rel === "wall" ? `<span class="tsl-x-tag tsl-x-tag--wall"><i class="fas fa-arrow-down"></i> ${_t("Works worst")}</span>`
       : p.open && TSLEmotions.openerLabel(p.open) ? `<span class="tsl-x-tag tsl-x-tag--open"><i class="fas fa-arrow-up"></i> ${esc(TSLEmotions.openerLabel(p.open))}</span>` : "";
@@ -1416,7 +1429,7 @@ class TSLTalk {
       + (p.audience ? pill(p.audience, _t("before witnesses")) : "")
       + (p.stringSpent ? pill(STRING_SPEND_BONUS, _t("String")) : "");
     return `<div class="tsl-x-card tsl-x--${p.grade}">
-      <div class="tsl-x-head"><i class="fas ${ap?.icon ?? TECH_JOBS[tech.job]?.icon ?? "fa-comments"}"></i><span class="tsl-x-title">${esc(title)}</span>${tag}${p.witnesses ? `<span class="tsl-x-tag tsl-x-tag--public" data-tooltip="${esc(_t("Before witnesses"))}"><i class="fas fa-users"></i></span>` : ""}</div>
+      <div class="tsl-x-head"><i class="fas ${ap?.icon ?? TECH_JOBS[tech.job]?.icon ?? "fa-comments"}"></i><span class="tsl-x-title">${esc(tech.label)}${how ? `<small>${esc(how)}</small>` : ""}</span>${tag}${p.witnesses ? `<span class="tsl-x-tag tsl-x-tag--public" data-tooltip="${esc(_t("Before witnesses"))}"><i class="fas fa-users"></i></span>` : ""}</div>
       <div class="tsl-x-who">${esc(src.name)} → ${esc(npc.name)}</div>
       <div class="tsl-x-roll">${diceHTML}
         <span class="tsl-x-mod">${p.systemRoll ? _t("system check") : `${(base?.value ?? 0) >= 0 ? "+" : "−"}${Math.abs(base?.value ?? 0)} ${esc(SKILL_LABELS[p.skill] ?? p.skill)}`}</span>
